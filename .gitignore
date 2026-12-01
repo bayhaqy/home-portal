@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+
+# build output
+.next/
+.next.prev/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# runtime data (SQLite db, broker secret, caches) - keep the folder only
+data/*
+!data/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+
+# logs
+logs/
+*.log
+
+# secrets / local configuration
+.env
+.env.*
+!.env.example
+
+# optional downloads
+tools/
+server/desktop-helper/bin/
+
+# editors / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
