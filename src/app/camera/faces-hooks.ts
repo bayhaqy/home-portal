@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ct } from './lang';
 import { api, randomHex, type FaceItem } from './client';
 
 /** Server source: tells the server a viewer wants the face overlay (recognition runs only while this heartbeat lives). */
@@ -73,7 +74,7 @@ export function useDeviceFaces(video: HTMLVideoElement | null, enabled: boolean,
             })
             .catch((e: unknown) => {
               fails++;
-              if (fails >= 2) setError(e instanceof Error ? e.message : 'Pengenalan wajah gagal');
+              if (fails >= 2) setError(e instanceof Error ? e.message : ct()('camera.face.watch_failed'));
             })
             .finally(() => {
               busy = false;

@@ -117,7 +117,7 @@ export async function PATCH(
       userId: admin.id,
       username: admin.username,
       action: 'users.password_reset',
-      detail: `${target.username} (${n} sessions revoked)`,
+      detail: `${target.username} (${n} sesi dicabut)`,
       severity: 'warning',
       ...ctx,
     });

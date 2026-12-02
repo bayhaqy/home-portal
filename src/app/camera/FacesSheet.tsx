@@ -1,21 +1,17 @@
 'use client';
 
-// "Wajah": face-recognition settings + the whitelist (people). Enrollment captures 3-5 samples from the
+// "Faces": face-recognition settings + the whitelist (people). Enrollment captures 3-5 samples from the
 // live camera (guided) or uploaded photos. Images are analysed in memory by the server and dropped:
 // only a 128-number embedding and one 96 px thumbnail per person are kept (never shown, never exported).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey, TFn } from '@/lib/i18n/core';
 import { api, type CameraPerson, type CameraStatus, type EnrollResult } from './client';
 import { Ic } from './Ic';
 
 type Source = 'server' | 'device';
 
-const STEPS = [
-  'Hadap lurus ke kamera',
-  'Tengok sedikit ke satu sisi',
-  'Tengok sedikit ke sisi sebaliknya',
-  'Hadap lurus lagi, boleh tersenyum',
-  'Hadap lurus dari jarak sedikit lebih jauh',
-];
+const STEPS: MessageKey[] = ['camera.face.step1', 'camera.face.step2', 'camera.face.step3', 'camera.face.step4', 'camera.face.step5'];
 
 function Switch({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
   return (
@@ -29,7 +25,7 @@ function Switch({ on, onChange, label, hint, disabled }: { on: boolean; onChange
   );
 }
 
-async function shrink(file: File): Promise<Blob> {
+async function shrink(file: File, t: TFn): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
@@ -37,7 +33,7 @@ async function shrink(file: File): Promise<Blob> {
   c.height = Math.max(1, Math.round(bmp.height * k));
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Gambar tidak bisa diproses'))), 'image/jpeg', 0.9));
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(t('camera.face.img_failed')))), 'image/jpeg', 0.9));
 }
 
 function Avatar({ p, size = 'h-12 w-12' }: { p: CameraPerson; size?: string }) {
@@ -52,6 +48,7 @@ function Avatar({ p, size = 'h-12 w-12' }: { p: CameraPerson; size?: string }) {
 }
 
 function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: CameraPerson; source: Source; deviceVideo: HTMLVideoElement | null; onDone: () => void; onPerson: (p: CameraPerson) => void }) {
+  const t = useT();
   const [mode, setMode] = useState<'cam' | 'upload'>('cam');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<{ ok: boolean; msg: string }[]>([]);
@@ -70,9 +67,9 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
     if (r.ok && r.person) {
       setCount(r.person.samples);
       onPerson(r.person);
-      setLog((l) => [{ ok: true, msg: `${label ? label + ': ' : ''}Contoh tersimpan (${r.person!.samples}).` }, ...l].slice(0, 6));
+      setLog((l) => [{ ok: true, msg: `${label ? label + ': ' : ''}${t('camera.face.sample_saved', { n: r.person!.samples })}` }, ...l].slice(0, 6));
     } else {
-      setLog((l) => [{ ok: false, msg: `${label ? label + ': ' : ''}${(r.messages && r.messages[0]) || r.error || 'Ditolak.'}` }, ...l].slice(0, 6));
+      setLog((l) => [{ ok: false, msg: `${label ? label + ': ' : ''}${(r.messages && r.messages[0]) || r.error || t('camera.face.rejected')}` }, ...l].slice(0, 6));
     }
   };
 
@@ -83,18 +80,18 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
       if (source === 'server') record(await api.addSample(person.id, 'server'));
       else {
         const v = vid.current;
-        if (!v || v.videoWidth < 16) throw new Error('Kamera belum siap.');
+        if (!v || v.videoWidth < 16) throw new Error(t('camera.face.cam_not_ready'));
         const c = document.createElement('canvas');
         const k = Math.min(1, 1280 / v.videoWidth);
         c.width = Math.round(v.videoWidth * k);
         c.height = Math.round(v.videoHeight * k);
         c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height);
         const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.9));
-        if (!blob) throw new Error('Gagal mengambil gambar.');
+        if (!blob) throw new Error(t('camera.face.grab_failed'));
         record(await api.addSample(person.id, blob));
       }
     } catch (e) {
-      setLog((l) => [{ ok: false, msg: e instanceof Error ? e.message : 'Gagal' }, ...l].slice(0, 6));
+      setLog((l) => [{ ok: false, msg: e instanceof Error ? e.message : t('camera.face.failed') }, ...l].slice(0, 6));
     } finally {
       setBusy(false);
     }
@@ -106,9 +103,9 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
     try {
       for (const f of Array.from(files).slice(0, 6)) {
         try {
-          record(await api.addSample(person.id, await shrink(f)), f.name.slice(0, 24));
+          record(await api.addSample(person.id, await shrink(f, t)), f.name.slice(0, 24));
         } catch (e) {
-          setLog((l) => [{ ok: false, msg: `${f.name.slice(0, 24)}: ${e instanceof Error ? e.message : 'Gagal'}` }, ...l].slice(0, 6));
+          setLog((l) => [{ ok: false, msg: `${f.name.slice(0, 24)}: ${e instanceof Error ? e.message : t('camera.face.failed')}` }, ...l].slice(0, 6));
         }
       }
     } finally {
@@ -123,7 +120,7 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold text-ink-950">{person.name}</p>
           <p className="text-xs text-neutral-600">
-            {count} contoh · butuh minimal 3, ideal 5
+            {t('camera.face.samples_need', { n: count })}
           </p>
         </div>
         <div className="flex gap-0.5" aria-hidden="true">
@@ -133,11 +130,11 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
         </div>
       </div>
 
-      <div className="flex rounded-xl bg-neutral-100 p-1 text-xs font-semibold" role="group" aria-label="Cara mengambil contoh">
+      <div className="flex rounded-xl bg-neutral-100 p-1 text-xs font-semibold" role="group" aria-label={t('camera.face.how')}>
         {(
           [
-            ['cam', 'Dari kamera', 'face'],
-            ['upload', 'Unggah foto', 'upload'],
+            ['cam', t('camera.face.from_cam'), 'face'],
+            ['upload', t('camera.face.upload_photo'), 'upload'],
           ] as const
         ).map(([id, label, icon]) => (
           <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg ${mode === id ? 'bg-white text-ink-950 shadow-sm' : 'text-neutral-500'}`}>
@@ -151,26 +148,26 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
           <div className="relative aspect-video overflow-hidden rounded-xl bg-ink-950">
             {source === 'server' ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src="/api/camera/stream" alt="Pratinjau kamera server" className="h-full w-full object-contain" />
+              <img src="/api/camera/stream" alt={t('camera.face.preview_aria')} className="h-full w-full object-contain" />
             ) : live ? (
               <video ref={vid} playsInline muted autoPlay className="h-full w-full object-contain" />
             ) : (
-              <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-neutral-300">Nyalakan kamera perangkat di halaman utama dulu, lalu buka lagi panel ini.</p>
+              <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-neutral-300">{t('camera.face.turn_on_dev')}</p>
             )}
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <span className="h-[72%] w-[34%] rounded-[50%] border-2 border-dashed border-white/60" />
             </div>
-            <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 pt-6 text-center text-xs font-semibold text-white">{STEPS[Math.min(count, STEPS.length - 1)]}</p>
+            <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 pt-6 text-center text-xs font-semibold text-white">{t(STEPS[Math.min(count, STEPS.length - 1)])}</p>
           </div>
           <button type="button" className="btn-primary w-full" onClick={shoot} disabled={busy || !live}>
-            <Ic name="face" className="h-4 w-4" /> {busy ? 'Memeriksa…' : `Ambil contoh ${Math.min(count + 1, 10)}`}
+            <Ic name="face" className="h-4 w-4" /> {busy ? t('camera.face.checking') : t('camera.face.take', { n: Math.min(count + 1, 10) })}
           </button>
         </>
       ) : (
         <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-neutral-300 bg-white p-4 text-center text-xs text-neutral-600 hover:border-brand-400">
           <Ic name="upload" className="h-6 w-6 text-brand-600" />
-          <span className="font-semibold text-ink-950">{busy ? 'Memeriksa…' : 'Pilih 1-6 foto wajah'}</span>
-          <span>Satu orang per foto, wajah jelas dan menghadap depan. Foto tidak disimpan.</span>
+          <span className="font-semibold text-ink-950">{busy ? t('camera.face.checking') : t('camera.face.pick')}</span>
+          <span>{t('camera.face.pick_h')}</span>
           <input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
         </label>
       )}
@@ -186,13 +183,14 @@ function Capture({ person, source, deviceVideo, onDone, onPerson }: { person: Ca
         </ul>
       )}
       <button type="button" className={count >= 3 ? 'btn-dark w-full' : 'btn-outline w-full'} onClick={onDone}>
-        {count >= 3 ? 'Selesai' : count === 0 ? 'Batal' : 'Selesai nanti'}
+        {count >= 3 ? t('camera.face.done') : count === 0 ? t('camera.face.cancel') : t('camera.face.later')}
       </button>
     </div>
   );
 }
 
 export default function FacesSheet({ status, source, deviceVideo, onClose, onSaved, onToast }: { status: CameraStatus; source: Source; deviceVideo: HTMLVideoElement | null; onClose: () => void; onSaved: (s: CameraStatus) => void; onToast: (m: string, err?: boolean) => void }) {
+  const t = useT();
   const s = status.settings;
   const [people, setPeople] = useState<CameraPerson[]>([]);
   const [limits, setLimits] = useState({ MAX_PEOPLE: 20, MAX_SAMPLES: 10 });
@@ -209,8 +207,8 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    api.people().then((r) => { setPeople(r.people); setLimits(r.limits); setErr(''); }).catch((e) => setErr(e instanceof Error ? e.message : 'Gagal memuat')).finally(() => setLoading(false));
-  }, []);
+    api.people().then((r) => { setPeople(r.people); setLimits(r.limits); setErr(''); }).catch((e) => setErr(e instanceof Error ? e.message : t('camera.face.load_failed'))).finally(() => setLoading(false));
+  }, [t]);
   useEffect(() => {
     load();
   }, [load]);
@@ -224,7 +222,7 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
     try {
       onSaved(await api.settings(patch));
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Gagal menyimpan', true);
+      onToast(e instanceof Error ? e.message : t('camera.face.save_failed'), true);
     }
   };
 
@@ -239,7 +237,7 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
       setNote('');
       setEnroll(r.person);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal menambah');
+      setErr(e instanceof Error ? e.message : t('camera.face.add_failed'));
     } finally {
       setBusy(false);
     }
@@ -262,9 +260,9 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
       const r = await api.editPerson(p.id, { name: editName });
       setPeople((l) => l.map((x) => (x.id === p.id ? r.person : x)));
       setEditId(null);
-      onToast('Nama diperbarui.');
+      onToast(t('camera.face.renamed'));
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Gagal mengganti nama', true);
+      onToast(e instanceof Error ? e.message : t('camera.face.rename_failed'), true);
     }
   };
 
@@ -273,41 +271,41 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
       await api.removePerson(p.id);
       setPeople((l) => l.filter((x) => x.id !== p.id));
       setConfirmId(null);
-      onToast(`${p.name} dihapus beserta data wajahnya.`);
+      onToast(t('camera.face.deleted', { name: p.name }));
       api.status().then(onSaved).catch(() => {});
     } catch (e) {
-      onToast(e instanceof Error ? e.message : 'Gagal menghapus', true);
+      onToast(e instanceof Error ? e.message : t('camera.face.delete_failed'), true);
     }
   };
 
   const off = !s.faces;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Pengenalan wajah" onClick={() => !enroll && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={t('camera.face.title')} onClick={() => !enroll && onClose()}>
       <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-bold text-ink-950">
-            <Ic name="face" className="h-5 w-5 text-brand-600" /> Pengenalan wajah
+            <Ic name="face" className="h-5 w-5 text-brand-600" /> {t('camera.face.title')}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100">
+          <button type="button" onClick={onClose} aria-label={t('camera.face.close')} className="flex h-10 w-10 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100">
             <Ic name="close" />
           </button>
         </div>
 
-        {!status.faces.available && <p className="mb-3 rounded-xl bg-brand-50 p-3 text-xs text-brand-800">Model wajah belum terpasang di server. Jalankan <code className="font-semibold">node scripts/install-face-models.js</code> lalu muat ulang.</p>}
+        {!status.faces.available && <p className="mb-3 rounded-xl bg-brand-50 p-3 text-xs text-brand-800">{t('camera.face.no_models')} <code className="font-semibold">node scripts/install-face-models.js</code> {t('camera.face.no_models_b')}</p>}
 
         <div className="space-y-2">
-          <Switch on={s.faces} onChange={(v) => void save({ faces: v })} label="Kenali wajah" hint="Berjalan hanya saat tombol Wajah menyala, atau Siaga aktif dan ada gerakan. Semua diproses di laptop ini." disabled={!status.faces.available} />
-          <Switch on={s.faceAlertUnknown} onChange={(v) => void save({ faceAlertUnknown: v })} label="Tandai orang tak dikenal saat Siaga" hint="Kejadian diberi label dan Hermes diberi tahu (hanya nama, tanpa gambar)." disabled={off} />
+          <Switch on={s.faces} onChange={(v) => void save({ faces: v })} label={t('camera.face.recognize')} hint={t('camera.face.recognize_h')} disabled={!status.faces.available} />
+          <Switch on={s.faceAlertUnknown} onChange={(v) => void save({ faceAlertUnknown: v })} label={t('camera.face.flag_unknown')} hint={t('camera.face.flag_unknown_h')} disabled={off} />
           <div className={`rounded-xl border border-neutral-200 p-3 ${off ? 'opacity-50' : ''}`}>
             <label className="block">
               <span className="flex items-baseline justify-between text-sm font-medium text-neutral-800">
-                Ketelitian
+                {t('camera.face.accuracy')}
                 <span className="text-xs font-semibold text-brand-700 tabular-nums">{thr.toFixed(2)}</span>
               </span>
               <input type="range" min={0.3} max={0.7} step={0.01} value={thr} disabled={off} onChange={(e) => setThr(Number(e.target.value))} onPointerUp={() => void save({ faceThreshold: thr })} onKeyUp={() => void save({ faceThreshold: thr })} onBlur={() => thr !== s.faceThreshold && void save({ faceThreshold: thr })} className="mt-1 h-8 w-full accent-brand-600" />
               <span className="flex justify-between text-xs text-neutral-500">
-                <span>Longgar: lebih mudah dikenali, risiko salah nama</span>
-                <span>Ketat</span>
+                <span>{t('camera.face.loose')}</span>
+                <span>{t('camera.face.strict')}</span>
               </span>
             </label>
           </div>
@@ -315,11 +313,11 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
 
         <div className="mt-5 mb-2 flex items-center justify-between">
           <h3 className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">
-            Daftar orang ({people.length}/{limits.MAX_PEOPLE})
+            {t('camera.face.list', { n: people.length, max: limits.MAX_PEOPLE })}
           </h3>
           {!adding && !enroll && (
             <button type="button" className="btn-outline btn-sm" onClick={() => setAdding(true)} disabled={people.length >= limits.MAX_PEOPLE || !status.faces.available}>
-              <Ic name="userplus" className="h-4 w-4" /> Tambah orang
+              <Ic name="userplus" className="h-4 w-4" /> {t('camera.face.add')}
             </button>
           )}
         </div>
@@ -333,19 +331,19 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
             }}
           >
             <label className="block text-sm font-medium text-neutral-800">
-              Nama
-              <input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="mis. Ibu, Budi" autoFocus required />
+              {t('camera.face.name')}
+              <input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={t('camera.face.name_ph')} autoFocus required />
             </label>
             <label className="block text-sm font-medium text-neutral-800">
-              Catatan <span className="font-normal text-neutral-500">(opsional)</span>
-              <input className="input mt-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder="mis. keluarga, tukang kebun" />
+              {t('camera.face.note')} <span className="font-normal text-neutral-500">{t('camera.face.optional')}</span>
+              <input className="input mt-1" value={note} onChange={(e) => setNote(e.target.value)} maxLength={120} placeholder={t('camera.face.note_ph')} />
             </label>
             <div className="flex gap-2">
               <button type="button" className="btn-outline flex-1" onClick={() => setAdding(false)}>
-                Batal
+                {t('camera.face.cancel')}
               </button>
               <button type="submit" className="btn-primary flex-1" disabled={busy || !name.trim()}>
-                Lanjut: ambil contoh
+                {t('camera.face.next')}
               </button>
             </div>
           </form>
@@ -358,8 +356,8 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
         {!loading && !people.length && !adding && !enroll && (
           <div className="rounded-xl border border-dashed border-neutral-300 p-5 text-center">
             <Ic name="face" className="mx-auto h-8 w-8 text-neutral-400" />
-            <p className="mt-2 text-sm font-semibold text-ink-950">Belum ada orang di daftar</p>
-            <p className="mt-1 text-xs text-neutral-500">Tambahkan orang yang boleh ada di rumah. Selain mereka akan tampil sebagai &quot;Tidak dikenal&quot; (tanpa peringatan sampai daftar terisi).</p>
+            <p className="mt-2 text-sm font-semibold text-ink-950">{t('camera.face.empty')}</p>
+            <p className="mt-1 text-xs text-neutral-500">{t('camera.face.empty_h')}</p>
           </div>
         )}
         <ul className="space-y-2">
@@ -369,8 +367,8 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
               <div className="min-w-0 flex-1">
                 {editId === p.id ? (
                   <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); void rename(p); }}>
-                    <input className="input min-h-9! py-1!" value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={40} autoFocus aria-label="Nama baru" />
-                    <button type="submit" aria-label="Simpan nama" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+                    <input className="input min-h-9! py-1!" value={editName} onChange={(e) => setEditName(e.target.value)} maxLength={40} autoFocus aria-label={t('camera.face.new_name')} />
+                    <button type="submit" aria-label={t('camera.face.save_name')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
                       <Ic name="check" className="h-4 w-4" />
                     </button>
                   </form>
@@ -378,7 +376,7 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
                   <>
                     <p className="truncate text-sm font-semibold text-ink-950">{p.name}</p>
                     <p className="truncate text-xs text-neutral-500">
-                      {p.samples} contoh{p.samples < 3 ? ' (kurang, tambah lagi)' : ''}
+                      {t('camera.face.samples_n', { n: p.samples })}{p.samples < 3 ? t('camera.face.few') : ''}
                       {p.note ? ` · ${p.note}` : ''}
                     </p>
                   </>
@@ -386,14 +384,14 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
               </div>
               {editId !== p.id && (
                 <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" aria-label={`Tambah contoh ${p.name}`} title="Tambah contoh" onClick={() => { setAdding(false); setEnroll(p); }} disabled={p.samples >= limits.MAX_SAMPLES} className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 disabled:opacity-40">
+                  <button type="button" aria-label={t('camera.face.add_sample_aria', { name: p.name })} title={t('camera.face.add_sample')} onClick={() => { setAdding(false); setEnroll(p); }} disabled={p.samples >= limits.MAX_SAMPLES} className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100 disabled:opacity-40">
                     <Ic name="userplus" className="h-[18px] w-[18px]" />
                   </button>
-                  <button type="button" aria-label={`Ganti nama ${p.name}`} title="Ganti nama" onClick={() => { setEditId(p.id); setEditName(p.name); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100">
+                  <button type="button" aria-label={t('camera.face.rename_aria', { name: p.name })} title={t('camera.face.rename')} onClick={() => { setEditId(p.id); setEditName(p.name); }} className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100">
                     <Ic name="edit" className="h-[18px] w-[18px]" />
                   </button>
-                  <button type="button" aria-label={`Hapus ${p.name}`} title="Hapus" onClick={() => (confirmId === p.id ? void remove(p) : setConfirmId(p.id))} onBlur={() => setConfirmId((c) => (c === p.id ? null : c))} className={`flex h-9 items-center justify-center rounded-lg px-2 text-xs font-semibold ${confirmId === p.id ? 'bg-brand-600 text-white' : 'w-9 text-neutral-600 hover:bg-neutral-100'}`}>
-                    {confirmId === p.id ? 'Yakin?' : <Ic name="trash" className="h-[18px] w-[18px]" />}
+                  <button type="button" aria-label={t('camera.face.delete_aria', { name: p.name })} title={t('camera.face.delete')} onClick={() => (confirmId === p.id ? void remove(p) : setConfirmId(p.id))} onBlur={() => setConfirmId((c) => (c === p.id ? null : c))} className={`flex h-9 items-center justify-center rounded-lg px-2 text-xs font-semibold ${confirmId === p.id ? 'bg-brand-600 text-white' : 'w-9 text-neutral-600 hover:bg-neutral-100'}`}>
+                    {confirmId === p.id ? t('camera.face.sure') : <Ic name="trash" className="h-[18px] w-[18px]" />}
                   </button>
                 </div>
               )}
@@ -402,7 +400,7 @@ export default function FacesSheet({ status, source, deviceVideo, onClose, onSav
         </ul>
 
         <p className="mt-4 rounded-xl bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-600">
-          Hanya pengenalan, bukan bukti identitas. Foto atau layar yang menampilkan wajah bisa mengecoh, dan akurasi turun di tempat gelap atau mode inframerah. Data wajah (angka, bukan gambar) hanya disimpan di laptop ini dan dihapus permanen saat orangnya dihapus.
+          {t('camera.face.disclaimer')}
         </p>
       </div>
     </div>

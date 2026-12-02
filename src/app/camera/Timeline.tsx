@@ -3,15 +3,18 @@
 // Event timeline: filters by day / type / source, thumbnails with scrub preview (drag or hover
 // across a thumbnail to flick through the clip), full player dialog, download and delete.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, fmtBytes, fmtDay, fmtDur, fmtTime, mediaUrl, TYPE_LABEL, type CameraEvent, type CameraPerson } from './client';
+import { api, fmtBytes, fmtDay, fmtDur, fmtTime, mediaUrl, typeLabel, type CameraEvent, type CameraPerson } from './client';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
+import { ctag } from './lang';
 import { Ic } from './Ic';
 
-const TYPES: { id: string; label: string }[] = [
-  { id: '', label: 'Semua' },
-  { id: 'motion', label: 'Gerakan' },
-  { id: 'manual', label: 'Manual' },
-  { id: 'snapshot', label: 'Foto' },
-  { id: 'upload', label: 'Perangkat' },
+const TYPES: { id: string; label: MessageKey }[] = [
+  { id: '', label: 'camera.tl.all' },
+  { id: 'motion', label: 'camera.tl.motion' },
+  { id: 'manual', label: 'camera.tl.manual' },
+  { id: 'snapshot', label: 'camera.tl.photo' },
+  { id: 'upload', label: 'camera.tl.device' },
 ];
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -24,13 +27,14 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 /** Who was seen in an event: black chips for known people, a red chip for unknown ones. */
 function PeopleChips({ ev, onDark = false }: { ev: CameraEvent; onDark?: boolean }) {
+  const t = useT();
   if (!ev.people?.length && !ev.unknown && !ev.audio && !ev.trigger) return null;
   return (
     <span className="mt-1 flex flex-wrap gap-1">
       {(ev.audio || ev.trigger) && (
         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${onDark ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-800'}`}>
           <Ic name="mic" className="h-3 w-3" />
-          {ev.trigger === 'sound' ? 'dipicu suara' : 'dengan suara'}
+          {ev.trigger === 'sound' ? t('camera.tl.sound_trig') : t('camera.tl.with_sound')}
         </span>
       )}
       {ev.people?.slice(0, 4).map((n) => (
@@ -43,7 +47,7 @@ function PeopleChips({ ev, onDark = false }: { ev: CameraEvent; onDark?: boolean
       {!!ev.unknown && (
         <span className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-semibold text-white">
           <Ic name="face" className="h-3 w-3" />
-          {ev.unknown} tak dikenal
+          {t('camera.tl.unknown_n', { n: ev.unknown })}
         </span>
       )}
     </span>
@@ -51,6 +55,7 @@ function PeopleChips({ ev, onDark = false }: { ev: CameraEvent; onDark?: boolean
 }
 
 function Scrubber({ ev, onOpen }: { ev: CameraEvent; onOpen: () => void }) {
+  const t = useT();
   const vid = useRef<HTMLVideoElement>(null);
   const [armed, setArmed] = useState(false);
   const [frac, setFrac] = useState<number | null>(null);
@@ -73,7 +78,7 @@ function Scrubber({ ev, onOpen }: { ev: CameraEvent; onOpen: () => void }) {
       role="button"
       tabIndex={0}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
-      aria-label={`Buka ${TYPE_LABEL[ev.type]} ${fmtTime(ev.ts)}`}
+      aria-label={t('camera.tl.open', { type: typeLabel(ev.type), time: fmtTime(ev.ts) })}
     >
       {ev.hasThumb ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -99,6 +104,7 @@ function Scrubber({ ev, onOpen }: { ev: CameraEvent; onOpen: () => void }) {
 }
 
 function Player({ ev, onClose, onDelete }: { ev: CameraEvent; onClose: () => void; onDelete: () => void }) {
+  const t = useT();
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -112,30 +118,30 @@ function Player({ ev, onClose, onDelete }: { ev: CameraEvent; onClose: () => voi
   }, [onClose]);
   const isVideo = ev.mediaType === 'mp4' || ev.mediaType === 'webm';
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Pemutar rekaman" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={t('camera.tl.player')} onClick={onClose}>
       <div className="mb-3 flex items-center gap-3 text-white" onClick={(e) => e.stopPropagation()}>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">
-            {TYPE_LABEL[ev.type]} · {new Date(ev.ts).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+            {typeLabel(ev.type)} · {new Date(ev.ts).toLocaleString(ctag(), { dateStyle: 'medium', timeStyle: 'short' })}
           </p>
           <p className="text-xs text-neutral-400">
-            {ev.source === 'server' ? 'Kamera server' : 'Perangkat'} · {fmtBytes(ev.bytes)}
+            {ev.source === 'server' ? t('camera.tl.server_cam') : t('camera.tl.device')} · {fmtBytes(ev.bytes)}
             {ev.duration ? ` · ${fmtDur(ev.duration)}` : ''}
-            {ev.score !== null && ev.type === 'motion' ? ` · puncak gerak ${ev.score.toFixed(1)}%` : ''}
+            {ev.score !== null && ev.type === 'motion' ? ` · ${t('camera.tl.peak', { n: ev.score.toFixed(1) })}` : ''}
           </p>
           <PeopleChips ev={ev} onDark />
         </div>
         <a href={mediaUrl(ev.id, 'file', true)} className="btn-sm flex min-h-10 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-xs font-semibold text-white hover:bg-white/25">
-          <Ic name="download" className="h-4 w-4" /> Unduh
+          <Ic name="download" className="h-4 w-4" /> {t('camera.tl.download')}
         </a>
         <button
           type="button"
           onClick={() => (confirm ? onDelete() : setConfirm(true))}
           className={`btn-sm flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white ${confirm ? 'bg-brand-600 hover:bg-brand-700' : 'bg-white/15 hover:bg-white/25'}`}
         >
-          <Ic name="trash" className="h-4 w-4" /> {confirm ? 'Yakin hapus?' : 'Hapus'}
+          <Ic name="trash" className="h-4 w-4" /> {confirm ? t('camera.tl.confirm_del') : t('camera.tl.delete')}
         </button>
-        <button type="button" onClick={onClose} aria-label="Tutup" className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25">
+        <button type="button" onClick={onClose} aria-label={t('camera.tl.close')} className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25">
           <Ic name="close" />
         </button>
       </div>
@@ -144,7 +150,7 @@ function Player({ ev, onClose, onDelete }: { ev: CameraEvent; onClose: () => voi
           <video src={mediaUrl(ev.id)} controls autoPlay playsInline className="max-h-full max-w-full rounded-xl bg-black" />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaUrl(ev.id)} alt="Foto kamera" className="max-h-full max-w-full rounded-xl object-contain" />
+          <img src={mediaUrl(ev.id)} alt={t('camera.tl.photo_alt')} className="max-h-full max-w-full rounded-xl object-contain" />
         )}
       </div>
     </div>
@@ -152,6 +158,7 @@ function Player({ ev, onClose, onDelete }: { ev: CameraEvent; onClose: () => voi
 }
 
 export default function Timeline({ refreshKey, onChanged }: { refreshKey: number; onChanged: () => void }) {
+  const t = useT();
   const [day, setDay] = useState('');
   const [type, setType] = useState('');
   const [source, setSource] = useState('');
@@ -173,12 +180,12 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
         if (r.days) setDays(r.days);
         setErr('');
       } catch (e) {
-        setErr(e instanceof Error ? e.message : 'Gagal memuat');
+        setErr(e instanceof Error ? e.message : t('camera.tl.load_failed'));
       } finally {
         setLoading(false);
       }
     },
-    [day, type, source, person],
+    [day, type, source, person, t],
   );
 
   useEffect(() => {
@@ -208,35 +215,35 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
   }
 
   return (
-    <section aria-label="Linimasa rekaman" className="card p-4! sm:p-5!">
+    <section aria-label={t('camera.tl.aria')} className="card p-4! sm:p-5!">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="card-title">Linimasa</h2>
-        <div className="flex gap-1.5" role="group" aria-label="Sumber">
-          <Chip on={source === ''} onClick={() => setSource('')}>Semua</Chip>
-          <Chip on={source === 'server'} onClick={() => setSource('server')}>Server</Chip>
-          <Chip on={source === 'browser'} onClick={() => setSource('browser')}>Perangkat</Chip>
+        <h2 className="card-title">{t('camera.tl.title')}</h2>
+        <div className="flex gap-1.5" role="group" aria-label={t('camera.tl.source')}>
+          <Chip on={source === ''} onClick={() => setSource('')}>{t('camera.tl.all')}</Chip>
+          <Chip on={source === 'server'} onClick={() => setSource('server')}>{t('camera.tl.server')}</Chip>
+          <Chip on={source === 'browser'} onClick={() => setSource('browser')}>{t('camera.tl.device')}</Chip>
         </div>
       </div>
-      <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Hari">
-        <Chip on={day === ''} onClick={() => setDay('')}>Semua hari</Chip>
+      <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('camera.tl.day')}>
+        <Chip on={day === ''} onClick={() => setDay('')}>{t('camera.tl.all_days')}</Chip>
         {days.map((d) => (
           <Chip key={d.day} on={day === d.day} onClick={() => setDay(d.day)}>
             {fmtDay(d.day)} <span className="opacity-60">{d.count}</span>
           </Chip>
         ))}
       </div>
-      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Jenis">
-        {TYPES.map((t) => (
-          <Chip key={t.id} on={type === t.id} onClick={() => setType(t.id)}>
-            {t.label}
+      <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('camera.tl.kind')}>
+        {TYPES.map((ty) => (
+          <Chip key={ty.id} on={type === ty.id} onClick={() => setType(ty.id)}>
+            {t(ty.label)}
           </Chip>
         ))}
       </div>
 
       {(people.length > 0 || person) && (
-        <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Orang">
-          <Chip on={person === ''} onClick={() => setPerson('')}>Semua orang</Chip>
-          <Chip on={person === '!'} onClick={() => setPerson('!')}>Tak dikenal</Chip>
+        <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('camera.tl.person')}>
+          <Chip on={person === ''} onClick={() => setPerson('')}>{t('camera.tl.all_people')}</Chip>
+          <Chip on={person === '!'} onClick={() => setPerson('!')}>{t('camera.tl.unknown')}</Chip>
           {people.map((p) => (
             <Chip key={p.id} on={person === p.name} onClick={() => setPerson(p.name)}>{p.name}</Chip>
           ))}
@@ -254,8 +261,8 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
       {!loading && !events.length && !err && (
         <div className="rounded-xl border border-dashed border-neutral-300 p-6 text-center">
           <Ic name="motion" className="mx-auto h-8 w-8 text-neutral-400" />
-          <p className="mt-2 text-sm font-semibold text-ink-950">Belum ada rekaman</p>
-          <p className="mt-1 text-xs text-neutral-500">Aktifkan mode Siaga agar gerakan direkam otomatis, atau ambil foto / rekam manual.</p>
+          <p className="mt-2 text-sm font-semibold text-ink-950">{t('camera.tl.empty')}</p>
+          <p className="mt-1 text-xs text-neutral-500">{t('camera.tl.empty_h')}</p>
         </div>
       )}
 
@@ -270,15 +277,15 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-950">
                       <span className={`h-2 w-2 rounded-full ${e.type === 'motion' ? 'bg-brand-600' : e.type === 'snapshot' ? 'bg-neutral-400' : 'bg-ink-950'}`} />
-                      {TYPE_LABEL[e.type]} <span className="font-normal text-neutral-500 tabular-nums">{fmtTime(e.ts)}</span>
+                      {typeLabel(e.type)} <span className="font-normal text-neutral-500 tabular-nums">{fmtTime(e.ts)}</span>
                     </p>
                     <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-neutral-500">
                       <Ic name={e.source === 'server' ? 'server' : 'phone'} className="h-3.5 w-3.5" />
-                      {e.source === 'server' ? 'Server' : 'Perangkat'} · {fmtBytes(e.bytes)}
+                      {e.source === 'server' ? t('camera.tl.server') : t('camera.tl.device')} · {fmtBytes(e.bytes)}
                     </p>
                     <PeopleChips ev={e} />
                     {e.type === 'motion' && e.score !== null && (
-                      <span className="mt-1 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-neutral-100" title={`Puncak gerak ${e.score.toFixed(1)}%`}>
+                      <span className="mt-1 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-neutral-100" title={t('camera.tl.peak_title', { n: e.score.toFixed(1) })}>
                         <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, 12 + e.score * 5)}%` }} />
                       </span>
                     )}
@@ -290,7 +297,7 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
         ))}
         {more && (
           <button type="button" className="btn-outline w-full" onClick={() => load(true, events[events.length - 1]?.id)}>
-            Muat lebih banyak
+            {t('camera.tl.more')}
           </button>
         )}
       </div>
@@ -305,7 +312,7 @@ export default function Timeline({ refreshKey, onChanged }: { refreshKey: number
               setOpen(null);
               onChanged();
             } catch (e) {
-              setErr(e instanceof Error ? e.message : 'Gagal menghapus');
+              setErr(e instanceof Error ? e.message : t('camera.tl.delete_failed'));
               setOpen(null);
             }
           }}

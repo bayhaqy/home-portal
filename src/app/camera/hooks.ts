@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type CameraStatus } from './client';
+import { ct } from './lang';
 
 /** Camera status over SSE (/api/camera/state). Does NOT start the camera; it only reports state. */
 export function useCameraStatus() {
@@ -51,7 +52,7 @@ export function useDeviceCamera() {
       setError('');
       if (!video) return;
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('Browser ini tidak mengizinkan kamera (butuh HTTPS).');
+        setError(ct()('camera.dev.https'));
         return;
       }
       try {
@@ -68,12 +69,12 @@ export function useDeviceCamera() {
         setActive(false);
         setError(
           name === 'NotAllowedError'
-            ? 'Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser.'
+            ? ct()('camera.dev.denied')
             : name === 'NotFoundError'
-              ? 'Perangkat ini tidak punya kamera.'
+              ? ct()('camera.dev.none')
               : name === 'NotReadableError'
-                ? 'Kamera sedang dipakai aplikasi lain.'
-                : 'Kamera perangkat tidak bisa dibuka.',
+                ? ct()('camera.dev.busy')
+                : ct()('camera.dev.failed'),
         );
       }
     },

@@ -7,6 +7,7 @@ import { ToolIcon } from './ChatItems';
 import { fmtDuration, toolFamily } from './lib';
 import { clock, describeAction, elapsedMs, isIdle, statusTone, type Tone } from './run-describe';
 import type { RunView, Step } from './run-state';
+import { ht } from './i18n-helper';
 
 function useNow(on: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -54,9 +55,9 @@ function StepRow({ s }: { s: Step }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className={`truncate ${s.kind === 'tool' ? 'font-mono' : ''} font-medium text-fg`}>{s.label}</span>
-          {s.status === 'running' && <IconLoader size={13} className="ui-spin shrink-0 text-accent" aria-label="berjalan" />}
-          {s.status === 'failed' && <span className="shrink-0 font-medium text-brand-700">gagal</span>}
-          {s.status === 'done' && <IconCheck size={13} className="shrink-0 text-ok" aria-label="selesai" />}
+          {s.status === 'running' && <IconLoader size={13} className="ui-spin shrink-0 text-accent" aria-label={ht('hermes.sr.running')} />}
+          {s.status === 'failed' && <span className="shrink-0 font-medium text-brand-700">{ht('hermes.sr.failed')}</span>}
+          {s.status === 'done' && <IconCheck size={13} className="shrink-0 text-ok" aria-label={ht('hermes.sr.done')} />}
           {s.durationMs !== undefined && <span className="tnum ml-auto shrink-0 text-fg-subtle">{fmtDuration(s.durationMs)}</span>}
         </div>
         {s.detail && (
@@ -107,38 +108,38 @@ export default function StatusRow({
             <Dot tone={tone} busy={busy} />
             <span className="min-w-0 flex-1">
               <span className={`block truncate font-medium ${tone === 'warn' ? 'text-amber-900' : tone === 'bad' ? 'text-brand-800' : 'text-fg'}`}>{action}</span>
-              {idle && <span className="block truncate text-xs text-amber-700">Tidak ada kabar {idleMin >= 1 ? `${idleMin} menit` : '2 menit'} — Hermes mungkin masih bekerja pada langkah panjang.</span>}
+              {idle && <span className="block truncate text-xs text-amber-700">{ht('hermes.sr.idle', { t: idleMin >= 1 ? ht('hermes.sr.min', { n: idleMin }) : ht('hermes.sr.2min') })}</span>}
               {finished && view.error && <span className="block truncate text-xs text-brand-700">{view.error}</span>}
               {!idle && !finished && view.steps.length > 0 && (
                 <span className="block truncate text-xs text-neutral-500">
-                  {doneSteps} dari {view.steps.length} langkah tercatat
+                  {ht('hermes.sr.steps', { done: doneSteps, total: view.steps.length })}
                 </span>
               )}
             </span>
-            <span className="tnum shrink-0 text-xs text-fg-subtle" title="Waktu berjalan">
+            <span className="tnum shrink-0 text-xs text-fg-subtle" title={ht('hermes.sr.elapsed')}>
               {clock(elapsedMs(view, now))}
             </span>
             <IconChevronDown size={16} className={`shrink-0 text-fg-subtle transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
           </button>
           {active && view.status !== 'stopping' && (
-            <Button size="sm" className="shrink-0" onClick={onStop} aria-label="Hentikan tugas" leading={<IconStop size={13} />}>
-              Hentikan
+            <Button size="sm" className="shrink-0" onClick={onStop} aria-label={ht('hermes.sr.stop_aria')} leading={<IconStop size={13} />}>
+              {ht('hermes.sr.stop')}
             </Button>
           )}
           {finished && (
-            <IconButton aria-label="Tutup status" icon={<IconX />} size="sm" onClick={onDismiss} className="shrink-0" tooltip={false} />
+            <IconButton aria-label={ht('hermes.sr.close')} icon={<IconX />} size="sm" onClick={onDismiss} className="shrink-0" tooltip={false} />
           )}
         </div>
-        {waiting && <p className="px-3 pb-2 text-xs text-amber-900">Jawab kartu di percakapan agar Hermes bisa melanjutkan.</p>}
+        {waiting && <p className="px-3 pb-2 text-xs text-amber-900">{ht('hermes.sr.answer_card')}</p>}
         {view.status === 'completed' && view.pendingSteer && (
-          <p className="px-3 pb-2 text-xs text-fg-muted">Arahan terakhir belum sempat dibaca — dikirim otomatis sebagai pesan lanjutan.</p>
+          <p className="px-3 pb-2 text-xs text-fg-muted">{ht('hermes.sr.steer_auto')}</p>
         )}
         {open && (
           <div id="run-timeline" className="scroll-thin max-h-72 overflow-y-auto border-t border-line px-3 py-2 text-xs">
             {view.steps.length === 0 ? (
-              <p className="py-2 text-fg-subtle">Belum ada langkah tercatat.</p>
+              <p className="py-2 text-fg-subtle">{ht('hermes.sr.no_steps')}</p>
             ) : (
-              <ol aria-label="Linimasa langkah">
+              <ol aria-label={ht('hermes.sr.timeline')}>
                 {view.steps.map((s) => (
                   <StepRow key={s.id} s={s} />
                 ))}

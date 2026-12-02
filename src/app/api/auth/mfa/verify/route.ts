@@ -47,8 +47,8 @@ export async function POST(req: NextRequest) {
       username: user.username,
       action: 'auth.mfa.failed',
       detail: action === 'disable'
-        ? `wrong ${passwordOk ? 'code' : 'password'} while resetting MFA`
-        : 'wrong code while enabling MFA',
+        ? `${passwordOk ? 'kode' : 'password'} salah saat mereset MFA`
+        : 'kode salah saat mengaktifkan MFA',
       severity: 'warning',
       ...ctx,
     });
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     userId: user.id,
     username: user.username,
     action: action === 'enable' ? 'auth.mfa.enabled' : 'auth.mfa.disabled',
-    detail: revoked ? `${revoked} other sessions revoked` : undefined,
+    detail: revoked ? `${revoked} sesi lain dicabut` : undefined,
     severity: action === 'disable' ? 'warning' : 'info',
     ...ctx,
   });

@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeTile, isScreenInfo, parseFrame, type ScreenInfo } from '../remote/desktop/protocol';
 import { codeToVk } from '../remote/desktop/keymap';
+import { ht } from './i18n-helper';
+
 
 type Status = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'busy' | 'failed';
 
@@ -148,7 +150,7 @@ export default function ScreenPanel({
         ws = new WebSocket(`${proto}://${window.location.host}/ws/desktop?q=hemat&vo=${vo}&px=1000`);
       } catch {
         setStatus('failed');
-        setMessage('Browser tidak bisa membuka koneksi WebSocket.');
+        setMessage(ht('hermes.sp.ws_fail'));
         return;
       }
       ws.binaryType = 'arraybuffer';
@@ -206,7 +208,7 @@ export default function ScreenPanel({
             break;
           }
           case 'status':
-            if (m.state === 'blocked') showToast('Layar terkunci/UAC — tampilan PC diblokir Windows.');
+            if (m.state === 'blocked') showToast(ht('hermes.sp.blocked'));
             break;
           case 'notice':
             if (typeof m.message === 'string') showToast(m.message);
@@ -227,7 +229,7 @@ export default function ScreenPanel({
         if (stopped) return;
         if (busy || ev.code === 4009) {
           setStatus('busy');
-          setMessage(fatal ?? 'Layar PC sedang dipakai penonton lain.');
+          setMessage(fatal ?? ht('hermes.sp.other_viewer'));
           return;
         }
         if (NO_RETRY.has(ev.code)) {
@@ -238,7 +240,7 @@ export default function ScreenPanel({
         attempt += 1;
         if (attempt > 6) {
           setStatus('failed');
-          setMessage('Tidak bisa tersambung ke layar PC.');
+          setMessage(ht('hermes.sp.cant_connect'));
           return;
         }
         setStatus('reconnecting');
@@ -431,12 +433,12 @@ export default function ScreenPanel({
             <rect x="3" y="4" width="18" height="12" rx="2" />
             <path d="M8 20h8M12 16v4" />
           </svg>
-          <p className="text-sm text-neutral-200">Layar PC tidak ditampilkan.</p>
+          <p className="text-sm text-neutral-200">{ht('hermes.sp.not_shown')}</p>
           <p className="text-xs text-neutral-400">
-            Akan tersambung otomatis saat Hermes mengendalikan layar (computer use), atau sambungkan sekarang. Mode awal hanya lihat.
+            {ht('hermes.sp.auto_hint')}
           </p>
           <button type="button" className="btn-primary btn-sm" onClick={onRequestConnect}>
-            Hubungkan
+            {ht('hermes.sp.connect')}
           </button>
         </div>
       );
@@ -444,10 +446,10 @@ export default function ScreenPanel({
     if (status === 'busy') {
       return (
         <div className="flex max-w-xs flex-col items-center gap-3 text-center" role="alert">
-          <p className="text-sm font-semibold text-white">Layar PC sedang sibuk</p>
-          <p className="text-xs text-neutral-300">{message ?? 'Maksimal 2 penonton sekaligus.'} Tutup Remote Desktop di tab/perangkat lain lalu coba lagi.</p>
+          <p className="text-sm font-semibold text-white">{ht('hermes.sp.busy')}</p>
+          <p className="text-xs text-neutral-300">{message ?? ht('hermes.sp.max2')} {ht('hermes.sp.close_other')}</p>
           <button type="button" className="btn-primary btn-sm" onClick={() => setRetryNonce((n) => n + 1)}>
-            Coba lagi
+            {ht('hermes.sp.retry')}
           </button>
         </div>
       );
@@ -455,9 +457,9 @@ export default function ScreenPanel({
     if (status === 'failed') {
       return (
         <div className="flex max-w-xs flex-col items-center gap-3 text-center" role="alert">
-          <p className="text-sm text-neutral-200">{message ?? 'Koneksi gagal.'}</p>
+          <p className="text-sm text-neutral-200">{message ?? ht('hermes.sp.conn_fail')}</p>
           <button type="button" className="btn-primary btn-sm" onClick={() => setRetryNonce((n) => n + 1)}>
-            Coba lagi
+            {ht('hermes.sp.retry')}
           </button>
         </div>
       );
@@ -466,7 +468,7 @@ export default function ScreenPanel({
       return (
         <div className="flex items-center gap-2 text-sm text-neutral-300">
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-500 border-t-white" aria-hidden="true" />
-          {status === 'reconnecting' ? 'Menyambung ulang…' : 'Menyambungkan ke layar PC…'}
+          {status === 'reconnecting' ? ht('hermes.sp.reconnecting') : ht('hermes.sp.connecting')}
         </div>
       );
     }
@@ -483,38 +485,38 @@ export default function ScreenPanel({
           aria-hidden="true"
         />
         <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
-          {reasonText || (active ? (controlling ? 'Kontrol penuh' : 'Hanya lihat') : 'Tidak tersambung')}
+          {reasonText || (active ? (controlling ? ht('hermes.sp.full') : ht('hermes.sp.view')) : ht('hermes.sp.disc'))}
         </span>
         {active && status === 'connected' && elevMode !== null && (
           <span
             className={elevMode ? 'badge-amber' : 'badge-gray'}
-            title={elevMode ? 'Helper berjalan sebagai administrator: jendela admin juga bisa dikendalikan' : 'Helper non-admin: jendela Administrator tidak bisa dikendalikan'}
+            title={elevMode ? ht('hermes.sp.admin_tip') : ht('hermes.sp.std_tip')}
           >
-            {elevMode ? 'Mode admin' : 'Mode standar'}
+            {elevMode ? ht('hermes.sp.admin_mode') : ht('hermes.sp.std_mode')}
           </span>
         )}
         {active && status === 'connected' && (
           controlling ? (
             <button type="button" className="btn-primary btn-sm" onClick={giveBack}>
-              Kembalikan
+              {ht('hermes.sp.give_back')}
             </button>
           ) : (
             <button type="button" className="btn-dark btn-sm" onClick={take}>
-              Ambil alih
+              {ht('hermes.sp.take')}
             </button>
           )
         )}
         {active && (
-          <button type="button" className="btn-ghost btn-sm" onClick={onDisconnect} aria-label="Putuskan layar PC" title="Putuskan (bebaskan slot penonton)">
-            Putuskan
+          <button type="button" className="btn-ghost btn-sm" onClick={onDisconnect} aria-label={ht('hermes.sp.disc_aria')} title={ht('hermes.sp.disc_tip')}>
+            {ht('hermes.sp.disc_btn')}
           </button>
         )}
       </div>
 
       {controlling && (
         <div className="flex flex-wrap items-center gap-2 bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white" role="status">
-          <span>Anda mengendalikan PC.</span>
-          <span className="font-normal opacity-90">Klik/ketik dikirim ke laptop. Hermes mungkin tetap bertindak.</span>
+          <span>{ht('hermes.sp.you_ctl')}</span>
+          <span className="font-normal opacity-90">{ht('hermes.sp.ctl_note')}</span>
           <button type="button" className="ml-auto rounded-md bg-white/15 px-2 py-0.5 hover:bg-white/25 lg:hidden" onClick={() => kbRef.current?.focus()}>
             Keyboard
           </button>
@@ -527,7 +529,7 @@ export default function ScreenPanel({
             ref={canvasRef}
             tabIndex={controlling ? 0 : -1}
             role="img"
-            aria-label={controlling ? 'Layar PC — Anda mengendalikan' : 'Layar PC (hanya lihat)'}
+            aria-label={controlling ? ht('hermes.sp.canvas_ctl') : ht('hermes.sp.canvas_view')}
             className={`block h-full w-full outline-none ${hasFrame && active ? '' : 'invisible'} ${controlling ? 'cursor-none touch-none' : 'cursor-default'}`}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -557,7 +559,7 @@ export default function ScreenPanel({
         )}
         <input
           ref={kbRef}
-          aria-label="Ketik ke PC"
+          aria-label={ht('hermes.sp.type')}
           className="absolute -left-[9999px] h-px w-px opacity-0"
           autoCapitalize="off"
           autoCorrect="off"

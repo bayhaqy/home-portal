@@ -1,7 +1,8 @@
-// Pure run-view reducer: folds normalized run events (docs/HERMES-RUNS.md) into the
+// Pure run-view reducer: folds normalized run events (docs/en/HERMES-RUNS.md) into the
 // live overlay shown in the conversation + timeline + plan data. No React here.
 import { isTerminal, type RunEvent, type RunStatus, type RunUsage, type TodoItem } from '@/lib/hermes-run-types';
 import { summarizeArgs, type Item, type ToolItem } from './lib';
+import { ht } from './i18n-helper';
 
 // ---------------------------------------------------------------- clock skew
 let skewMs = 0;
@@ -256,7 +257,7 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
         const copy = v.steps.slice();
         copy[copy.length - 1] = { ...ls, detail: trunc(`${ls.detail ?? ''}${ev.text}`, 240) };
         v.steps = copy;
-      } else v.steps = pushStep(v.steps, { id: `r-${k}`, kind: 'reasoning', label: 'Berpikir', detail: trunc(ev.text, 240), status: 'running', startedAt: t });
+      } else v.steps = pushStep(v.steps, { id: `r-${k}`, kind: 'reasoning', label: ht('hermes.rs.thinking'), detail: trunc(ev.text, 240), status: 'running', startedAt: t });
       return v;
     }
     case 'tool.started': {
@@ -301,13 +302,13 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
         ...closeStreaming(v.items),
         { kind: 'approval', key: `a-${ev.requestId}`, runId: ev.runId, requestId: ev.requestId, command: ev.command, description: ev.description, choices: v.pendingApproval.choices },
       ]);
-      v.steps = pushStep(v.steps, { id: `ap-${ev.requestId}`, kind: 'approval', label: 'Menunggu persetujuan', detail: trunc(ev.command || ev.description, 200), status: 'running', startedAt: t });
+      v.steps = pushStep(v.steps, { id: `ap-${ev.requestId}`, kind: 'approval', label: ht('hermes.rs.wait_appr'), detail: trunc(ev.command || ev.description, 200), status: 'running', startedAt: t });
       return v;
     }
     case 'approval.settled': {
       if (v.pendingApproval?.requestId === ev.requestId || !ev.requestId) v.pendingApproval = undefined;
       v.items = v.items.map((it) => (it.kind === 'approval' && it.requestId === ev.requestId ? { ...it, answered: ev.choice ?? 'ok' } : it));
-      v.steps = patchStep(v.steps, `ap-${ev.requestId}`, { status: ev.choice === 'deny' ? 'failed' : 'done', endedAt: t, label: ev.choice === 'deny' ? 'Persetujuan ditolak' : 'Persetujuan diberikan' }) ?? v.steps;
+      v.steps = patchStep(v.steps, `ap-${ev.requestId}`, { status: ev.choice === 'deny' ? 'failed' : 'done', endedAt: t, label: ev.choice === 'deny' ? ht('hermes.rs.appr_denied') : ht('hermes.rs.appr_given') }) ?? v.steps;
       v.status = activeStatus(v);
       return v;
     }
@@ -318,32 +319,32 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
       v.items = hasTool
         ? closeStreaming(v.items)
         : capItems([...closeStreaming(v.items), { kind: 'clarify', key: `c-${ev.requestId}`, runId: ev.runId, requestId: ev.requestId, question: ev.question, choices: ev.choices }]);
-      v.steps = pushStep(v.steps, { id: `cl-${ev.requestId}`, kind: 'clarify', label: 'Menunggu jawaban Anda', detail: trunc(ev.question, 200), status: 'running', startedAt: t });
+      v.steps = pushStep(v.steps, { id: `cl-${ev.requestId}`, kind: 'clarify', label: ht('hermes.rs.wait_ans'), detail: trunc(ev.question, 200), status: 'running', startedAt: t });
       return v;
     }
     case 'clarify.settled': {
       if (v.pendingClarify?.requestId === ev.requestId || !ev.requestId) v.pendingClarify = undefined;
       v.items = v.items.map((it) => (it.kind === 'clarify' && it.requestId === ev.requestId ? { ...it, answered: ev.answer ?? 'ok' } : it));
-      v.steps = patchStep(v.steps, `cl-${ev.requestId}`, { status: 'done', endedAt: t, label: 'Pertanyaan dijawab' }) ?? v.steps;
+      v.steps = patchStep(v.steps, `cl-${ev.requestId}`, { status: 'done', endedAt: t, label: ht('hermes.rs.answered') }) ?? v.steps;
       v.status = activeStatus(v);
       return v;
     }
     case 'subagent.start': {
       if (!v.subagents.some((s) => s.id === ev.subagentId)) v.subagents = [...v.subagents, { id: ev.subagentId, parentId: ev.parentId, goal: ev.goal, status: 'running', startedAt: t }];
-      v.steps = pushStep(v.steps, { id: `sa-${ev.subagentId}`, kind: 'subagent', label: 'Sub-agen dimulai', detail: trunc(ev.goal, 200), status: 'running', startedAt: t });
+      v.steps = pushStep(v.steps, { id: `sa-${ev.subagentId}`, kind: 'subagent', label: ht('hermes.rs.sa_start'), detail: trunc(ev.goal, 200), status: 'running', startedAt: t });
       return v;
     }
     case 'subagent.complete': {
       const ok = !ev.status || /^(completed|complete|done|success|ok)$/i.test(ev.status);
       v.subagents = v.subagents.map((s) => (s.id === ev.subagentId ? { ...s, status: ok ? 'done' : 'failed', summary: ev.summary, durationMs: ev.durationMs } : s));
-      v.steps = patchStep(v.steps, `sa-${ev.subagentId}`, { status: ok ? 'done' : 'failed', endedAt: t, durationMs: ev.durationMs, label: ok ? 'Sub-agen selesai' : 'Sub-agen gagal' }) ?? v.steps;
+      v.steps = patchStep(v.steps, `sa-${ev.subagentId}`, { status: ok ? 'done' : 'failed', endedAt: t, durationMs: ev.durationMs, label: ok ? ht('hermes.rs.sa_done') : ht('hermes.rs.sa_fail') }) ?? v.steps;
       return v;
     }
     case 'todo.update':
       v.todos = Array.isArray(ev.items) ? ev.items.filter((x) => x && typeof x.text === 'string') : v.todos;
       return v;
     case 'run.steered': {
-      v.items = capItems([...v.items, { kind: 'notice', key: k, text: ev.accepted ? `Arahan Anda diteruskan: ${ev.text}` : `Arahan belum bisa diterima Hermes: ${ev.text}`, tone: 'info' }]);
+      v.items = capItems([...v.items, { kind: 'notice', key: k, text: ev.accepted ? ht('hermes.rs.steer_ok', { text: ev.text }) : ht('hermes.rs.steer_no', { text: ev.text }), tone: 'info' }]);
       v.steps = pushStep(v.steps, { id: `st-${k}`, kind: 'steer', label: ev.accepted ? 'Arahan diteruskan' : 'Arahan ditolak', detail: trunc(ev.text, 200), status: ev.accepted ? 'done' : 'failed', startedAt: t, endedAt: t });
       return v;
     }
@@ -369,7 +370,7 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
       } else if (out) items = [...items, { kind: 'assistant', key: k, text: out, ts: t / 1000 }];
       v.items = items;
       if (ev.pendingSteer) {
-        v.items = [...v.items, { kind: 'notice', key: `${k}-ps`, text: `Arahan terakhir belum sempat dibaca Hermes: ${ev.pendingSteer}`, tone: 'info' }];
+        v.items = [...v.items, { kind: 'notice', key: `${k}-ps`, text: ht('hermes.rs.steer_pending', { text: ev.pendingSteer }), tone: 'info' }];
       }
       v.steps = finishSteps(v.steps, t);
       return v;
@@ -377,7 +378,7 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
     case 'run.failed':
       v.status = 'failed';
       v.endedAt = t;
-      v.error = ev.error || 'Tugas gagal diselesaikan.';
+      v.error = ev.error || ht('hermes.rs.run_failed');
       v.pendingApproval = undefined;
       v.pendingClarify = undefined;
       v.items = capItems([...failRunning(closeStreaming(v.items)), { kind: 'notice', key: k, text: v.error, tone: 'error' }]);
@@ -392,7 +393,7 @@ export function reduceRun(view: RunView, ev: RunEvent): RunView {
       v.pendingClarify = undefined;
       v.items = capItems([
         ...failRunning(closeStreaming(v.items)),
-        { kind: 'notice', key: k, text: ev.type === 'run.cancelled' ? 'Dihentikan.' : 'Tugas terputus (portal/Hermes dimulai ulang).', tone: 'info' },
+        { kind: 'notice', key: k, text: ev.type === 'run.cancelled' ? ht('hermes.rs.stopped') : ht('hermes.rs.cut'), tone: 'info' },
       ]);
       v.steps = finishSteps(v.steps, t, true);
       return v;

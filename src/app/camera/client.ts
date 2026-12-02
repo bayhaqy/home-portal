@@ -1,4 +1,5 @@
 // Browser-side helpers for /camera: typed fetch wrappers, upload, formatting.
+import { ct, ctag } from './lang';
 import type { CameraAudioStatus, CameraEvent, CameraPerson, CameraSettings, CameraStatus, CameraTalkStatus, EnrollResult, FaceItem } from '@/lib/camera';
 
 export type { CameraAudioStatus, CameraEvent, CameraPerson, CameraSettings, CameraStatus, CameraTalkStatus, EnrollResult, FaceItem };
@@ -14,7 +15,7 @@ export class ApiError extends Error {
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...init });
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new ApiError(body?.error || `Gagal (${res.status})`, res.status);
+  if (!res.ok) throw new ApiError(body?.error || ct()('camera.fail_status', { n: res.status }), res.status);
   return body as T;
 }
 
@@ -46,8 +47,8 @@ export const api = {
       body: src === 'server' ? undefined : src,
     });
     const body = (await res.json().catch(() => null)) as EnrollResult | null;
-    if (!body) throw new ApiError(`Gagal (${res.status})`, res.status);
-    if (!res.ok && !body.reasons) throw new ApiError(body.error || `Gagal (${res.status})`, res.status);
+    if (!body) throw new ApiError(ct()('camera.fail_status', { n: res.status }), res.status);
+    if (!res.ok && !body.reasons) throw new ApiError(body.error || ct()('camera.fail_status', { n: res.status }), res.status);
     return body;
   },
   faceWatch: (sid: string, on: boolean) => call<{ ok: boolean }>('/api/camera/faces/watch', json('POST', { sid, on })),
@@ -103,23 +104,26 @@ export const fmtBytes = (b: number) => (b >= 1073741824 ? `${(b / 1073741824).to
 export const fmtDur = (s: number | null) => {
   if (s === null) return '';
   const t = Math.round(s);
-  return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, '0')}d` : `${t} dtk`;
+  return t >= 60 ? `${Math.floor(t / 60)}m ${String(t % 60).padStart(2, '0')}s` : `${t} s`;
 };
 
-export const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+export const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString(ctag(), { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
 
 export function fmtDay(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   const today = new Date();
   const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-  if (same(dt, today)) return 'Hari ini';
+  if (same(dt, today)) return ct()('camera.today');
   const yest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  if (same(dt, yest)) return 'Kemarin';
-  return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  if (same(dt, yest)) return ct()('camera.yesterday');
+  return dt.toLocaleDateString(ctag(), { day: 'numeric', month: 'short' });
 }
 
-export const TYPE_LABEL: Record<CameraEvent['type'], string> = { motion: 'Gerakan', manual: 'Rekaman', snapshot: 'Foto', upload: 'Rekaman' };
+export function typeLabel(type: CameraEvent['type']): string {
+  const t = ct();
+  return type === 'motion' ? t('camera.type.motion') : type === 'snapshot' ? t('camera.type.photo') : t('camera.type.rec');
+}
 
 export function randomHex(): string {
   return randomSid();

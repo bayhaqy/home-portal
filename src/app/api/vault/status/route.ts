@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { getStatus, idleMsLeft, stepUpMsLeft, BwError } from '@/lib/bitwarden';
 import { NO_STORE, unlockedBySameSession, vaultGuard } from '../_shared';
 
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     );
   } catch (e) {
     console.error('[vault.status]', e instanceof Error ? e.message : 'error');
-    const msg = 'Status Bitwarden tidak dapat dibaca.';
+    const msg = reqT(req)('vault.err.status_unreadable');
     const code = e instanceof BwError ? e.code : 'failed';
     return NextResponse.json({ status: 'error', error: msg, code }, { headers: NO_STORE });
   }

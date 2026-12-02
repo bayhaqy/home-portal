@@ -189,7 +189,7 @@ export default function ExplorerPanel() {
       if (sort === 'name') return a.name.localeCompare(b.name, locale, { numeric: true });
       return val(b) - val(a);
     });
-  }, [data, q, sort, filter]);
+  }, [data, q, sort, filter, locale]);
 
   const chosen = shown.filter((e) => s.sel.has(keyOf(e)));
   const crumbs = dir ? dir.split('/') : [];

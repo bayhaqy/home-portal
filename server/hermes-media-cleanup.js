@@ -5,7 +5,9 @@
 // media extension, and never anything modified within the last 10 minutes.
 const fs = require('fs');
 const path = require('path');
-const { TYPES, allowedRoots } = require('./hermes-media-roots');
+const { TYPES: ALL_TYPES, DOWNLOAD_ONLY, allowedRoots } = require('./hermes-media-roots');
+// Auto-cleanup only ever touches real media. Documents (docx/xlsx/zip/json ...) are served for download but never auto-deleted.
+const TYPES = Object.fromEntries(Object.entries(ALL_TYPES).filter(([ext]) => !DOWNLOAD_ONLY.has(ext)));
 
 const MB = 1024 * 1024;
 const DAY = 86400_000;

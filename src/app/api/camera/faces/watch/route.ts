@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraGuard, readJson } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +16,6 @@ export async function POST(req: NextRequest) {
   if (g.res) return g.res;
   const body = await readJson(req);
   const ok = camera().faces.watch(String(body.sid ?? ''), body.on === true);
-  if (!ok) return NextResponse.json({ error: 'sid tidak valid' }, { status: 400 });
+  if (!ok) return NextResponse.json({ error: reqT(req)('camera.err.bad_sid') }, { status: 400 });
   return NextResponse.json({ ok: true });
 }

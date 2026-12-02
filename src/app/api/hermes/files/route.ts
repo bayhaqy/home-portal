@@ -197,7 +197,7 @@ export async function DELETE(req: NextRequest) {
   } catch {
     return err(tr('fapi.delete_failed'), 409);
   }
-  hermesAudit(req, g.user, t.isDir ? 'hermes.files.delete_folder' : 'hermes.files.delete', `${path.basename(t.real)} (${m.files} files, ${m.bytes} B)`, 'warning');
+  hermesAudit(req, g.user, t.isDir ? 'hermes.files.delete_folder' : 'hermes.files.delete', `${path.basename(t.real)} (${m.files} berkas, ${m.bytes} B)`, 'warning');
   return NextResponse.json({ ok: true, freed: m.bytes, files: m.files });
 }
 

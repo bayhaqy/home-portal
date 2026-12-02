@@ -18,6 +18,7 @@ import { credNeedFromTool, hostOfOrigin, type CredNeed } from './credentials';
 import { asObj, prettyMaybeJson, toolFamily, tryJson, type ToolFamily, type ToolItem } from './lib';
 import { extractMediaRefs, fileName, mediaFromJson, mediaKind } from './media';
 import { AudioPlayer, MediaThumb } from './MediaView';
+import { ht } from './i18n-helper';
 
 // ---------------------------------------------------------------- types
 
@@ -154,13 +155,13 @@ export function TerminalOutput({ text, exitCode }: { text: string; exitCode?: nu
         <span className="ml-auto flex items-center gap-1">
           {long && (
             <button type="button" className="rounded px-1.5 py-0.5 font-semibold hover:bg-ink-800 hover:text-white" onClick={() => setAll((a) => !a)} aria-expanded={all}>
-              {all ? 'Ringkas' : `Semua (${lines.length} baris)`}
+              {all ? ht('hermes.tr.collapse') : ht('hermes.tr.all_lines', { n: lines.length })}
             </button>
           )}
           <CopyButton text={text} className="rounded px-1.5 py-0.5 font-semibold hover:bg-ink-800 hover:text-white" />
         </span>
       </div>
-      <pre className="max-h-96 overflow-auto p-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-all">{shown || <span className="text-neutral-500">(tanpa output)</span>}</pre>
+      <pre className="max-h-96 overflow-auto p-2 font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap break-all">{shown || <span className="text-neutral-500">{ht('hermes.tr.no_output')}</span>}</pre>
     </div>
   );
 }
@@ -221,7 +222,7 @@ export function DiffView({ lines, title }: { lines: DiffLine[]; title?: string }
         <span className="font-mono font-semibold text-brand-700">−{del}</span>
         {lines.length > 200 && (
           <button type="button" className="ml-auto rounded px-1.5 font-semibold text-neutral-500 hover:bg-neutral-200" onClick={() => setAll((a) => !a)}>
-            {all ? 'Ringkas' : `Semua (${lines.length} baris)`}
+            {all ? ht('hermes.tr.collapse') : ht('hermes.tr.all_lines', { n: lines.length })}
           </button>
         )}
       </div>
@@ -234,7 +235,7 @@ export function DiffView({ lines, title }: { lines: DiffLine[]; title?: string }
               l.t === '+' ? 'bg-emerald-50 text-emerald-900' : l.t === '-' ? 'bg-brand-50 text-brand-900' : l.t === '@' ? 'bg-sky-50 text-sky-800' : l.t === 'h' ? 'bg-neutral-100 font-semibold text-neutral-600' : 'text-neutral-700'
             }`}
           >
-            <span className="w-5 shrink-0 text-center select-none opacity-70" aria-label={l.t === '+' ? 'ditambah' : l.t === '-' ? 'dihapus' : undefined}>
+            <span className="w-5 shrink-0 text-center select-none opacity-70" aria-label={l.t === '+' ? ht('hermes.tr.added') : l.t === '-' ? ht('hermes.tr.removed') : undefined}>
               {l.t === '+' || l.t === '-' ? l.t : ''}
             </span>
             <span className="min-w-0 flex-1 pr-2">{l.s || ' '}</span>
@@ -270,7 +271,7 @@ function PanelButton({ mode }: { mode: 'cdp' | 'screen' }) {
   const { openPanel } = useChatActions();
   return (
     <button type="button" className="btn-outline btn-sm" onClick={() => openPanel(mode)}>
-      {mode === 'cdp' ? 'Lihat di panel' : 'Buka Layar PC'}
+      {mode === 'cdp' ? ht('hermes.tr.view_panel') : ht('hermes.tr.open_screen')}
     </button>
   );
 }
@@ -298,24 +299,24 @@ export function RawDetails({ c, defaultOpen = false }: { c: ToolCtx; defaultOpen
   const inner = (
     <div className="space-y-2">
       {item.args && (
-        <Section title="Argumen" right={<CopyButton text={item.args} className="rounded px-1.5 text-[11px] text-neutral-500 hover:bg-neutral-100" />}>
+        <Section title={ht('hermes.tr.args')} right={<CopyButton text={item.args} className="rounded px-1.5 text-[11px] text-neutral-500 hover:bg-neutral-100" />}>
           <Pre text={prettyMaybeJson(item.args, 8000)} max="max-h-48" />
         </Section>
       )}
       {item.result && (
-        <Section title="Hasil" right={<CopyButton text={item.result} className="rounded px-1.5 text-[11px] text-neutral-500 hover:bg-neutral-100" />}>
+        <Section title={ht('hermes.tr.result')} right={<CopyButton text={item.result} className="rounded px-1.5 text-[11px] text-neutral-500 hover:bg-neutral-100" />}>
           <Pre text={prettyMaybeJson(item.result, 12000)} />
         </Section>
       )}
     </div>
   );
-  return defaultOpen ? inner : <Collapsible label="Data mentah">{inner}</Collapsible>;
+  return defaultOpen ? inner : <Collapsible label={ht('hermes.tr.raw')}>{inner}</Collapsible>;
 }
 
 function GenericBody(c: ToolCtx) {
   return (
     <div className="space-y-2">
-      <Thumbs refs={allMedia(c)} alt="Gambar hasil tool" />
+      <Thumbs refs={allMedia(c)} alt={ht('hermes.tr.tool_img')} />
       <RawDetails c={c} defaultOpen />
     </div>
   );
@@ -391,7 +392,7 @@ function WebSearchBody(c: ToolCtx) {
           })}
         </ol>
       ) : (
-        !errorOf(c) && c.item.status !== 'running' && <p className="text-[12px] text-neutral-500">{c.item.result ? 'Tidak ada hasil yang bisa ditampilkan.' : 'Hasil belum tersedia (muncul setelah giliran selesai).'}</p>
+        !errorOf(c) && c.item.status !== 'running' && <p className="text-[12px] text-neutral-500">{c.item.result ? ht('hermes.tr.no_show') : ht('hermes.tr.no_result_yet')}</p>
       )}
       <RawDetails c={c} />
     </div>
@@ -432,7 +433,7 @@ function WebExtractBody(c: ToolCtx) {
             </div>
             {str(o.error) && <p className="mt-1 text-[12px] text-brand-700">{str(o.error)}</p>}
             {content && (
-              <Collapsible label={`Teks hasil ekstrak (${content.length.toLocaleString('id-ID')} karakter)`}>
+              <Collapsible label={ht('hermes.tr.extracted', { n: content.length.toLocaleString(ht('hermes.loc')) })}>
                 <div className="max-h-80 overflow-auto rounded-lg bg-neutral-50 p-2 text-[12.5px]">
                   <Markdown text={content.slice(0, 20_000)} />
                 </div>
@@ -471,13 +472,13 @@ function BrowserBody(c: ToolCtx) {
           ['Selector', str(a.selector) || str(a.ref) || str(a.element)],
           ['Metode CDP', str(a.method)],
           ['Dialog', str(a.action) && c.item.name === 'browser_dialog' ? str(a.action) : ''],
-          ['Sesi', str(a.session)],
+          [ht('hermes.tr.session'), str(a.session)],
         ]}
       />
       {code && <CodeBlock code={code} lang="python" />}
       <Thumbs refs={allMedia(c)} alt="Screenshot browser" />
       {resText && (
-        <Section title="Hasil">
+        <Section title={ht('hermes.tr.result')}>
           <Pre text={resText.slice(0, 12000)} />
         </Section>
       )}
@@ -508,12 +509,12 @@ export function CredentialNeedCard({ need, cardKey }: { need: CredNeed; cardKey:
     <div className={`rounded-xl border p-3 text-sm ${done ? 'border-emerald-200 bg-emerald-50' : 'border-brand-200 bg-brand-50/60'}`} role={done ? 'status' : 'note'}>
       <div className="flex flex-wrap items-center gap-2">
         <IconLock size={16} className={done ? 'text-ok' : 'text-accent'} />
-        <span className="font-medium text-fg">{done ? 'Kredensial sudah disimpan' : `Kredensial dibutuhkan${host ? ` untuk ${host}` : ''}`}</span>
+        <span className="font-medium text-fg">{done ? ht('hermes.tr.cred_saved') : ht('hermes.tr.cred_needed', { forhost: host ? ht('hermes.tr.for_host', { host }) : '' })}</span>
       </div>
-      {!done && <p className="mt-1 text-xs text-neutral-600">{need.reason} Simpan login di penyimpanan aman — nilainya tidak masuk ke chat dan tidak dilihat model.</p>}
+      {!done && <p className="mt-1 text-xs text-neutral-600">{need.reason} {ht('hermes.tr.cred_note')}</p>}
       {!done && canAct && (
         <button type="button" className="btn-primary btn-sm mt-2" onClick={() => requestCredential(need.origin, cardKey, need.name)}>
-          Simpan kredensial dengan aman
+          {ht('hermes.tr.cred_save')}
         </button>
       )}
     </div>
@@ -554,8 +555,8 @@ function VaultBody(c: ToolCtx) {
           })}
         </ul>
       )}
-      {locked.length > 0 && <p className="text-[12px] text-amber-800">Pengelola sandi terkunci: {locked.map((l) => str(asObj(l)?.display_name) || str(asObj(l)?.backend)).join(', ')}</p>}
-      <p className="text-[11px] text-neutral-500">Nilai rahasia tidak pernah ditampilkan — Hermes mengisinya langsung ke halaman.</p>
+      {locked.length > 0 && <p className="text-[12px] text-amber-800">{ht('hermes.tr.pw_locked', { names: locked.map((l) => str(asObj(l)?.display_name) || str(asObj(l)?.backend)).join(', ') })}</p>}
+      <p className="text-[11px] text-neutral-500">{ht('hermes.tr.secret_hidden')}</p>
       <RawDetails c={c} />
     </div>
   );
@@ -592,7 +593,7 @@ function ComputerBody(c: ToolCtx) {
           ['Tombol', Array.isArray(a.keys) ? (a.keys as unknown[]).map(str).join(' + ') : str(a.keys)],
         ]}
       />
-      <Thumbs refs={allMedia(c)} alt="Tangkapan layar" />
+      <Thumbs refs={allMedia(c)} alt={ht('hermes.tr.screenshot')} />
       {resText && <Pre text={resText} max="max-h-40" />}
       <div className="flex flex-wrap gap-2">
         <PanelButton mode="screen" />
@@ -605,7 +606,7 @@ function ComputerBody(c: ToolCtx) {
 function ComputerInline(c: ToolCtx) {
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <Thumbs refs={allMedia(c)} alt="Tangkapan layar" />
+      <Thumbs refs={allMedia(c)} alt={ht('hermes.tr.screenshot')} />
       <PanelButton mode="screen" />
     </div>
   );
@@ -634,7 +635,7 @@ function TerminalBody(c: ToolCtx) {
         <div className="overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50">
           <div className="flex items-center justify-between px-2 py-1 text-[11px] text-neutral-500">
             <span className="font-mono">
-              $ perintah{a.background === true ? ' · latar belakang' : ''}
+              $ {ht('hermes.tr.command')}{a.background === true ? ht('hermes.tr.background') : ''}
               {str(a.workdir) || str(a.cwd) ? ` · ${str(a.workdir) || str(a.cwd)}` : ''}
             </span>
             <CopyButton text={cmd} className="rounded px-1.5 font-semibold hover:bg-neutral-200" />
@@ -645,7 +646,7 @@ function TerminalBody(c: ToolCtx) {
         </div>
       )}
       {err && <ErrorBox text={err} />}
-      {c.item.result ? <TerminalOutput text={out} exitCode={exit} /> : <p className="text-[12px] text-neutral-500">{c.item.status === 'running' ? 'Sedang berjalan…' : 'Output muncul setelah giliran selesai.'}</p>}
+      {c.item.result ? <TerminalOutput text={out} exitCode={exit} /> : <p className="text-[12px] text-neutral-500">{c.item.status === 'running' ? ht('hermes.tr.running') : ht('hermes.tr.output_later')}</p>}
       <RawDetails c={c} />
     </div>
   );
@@ -659,7 +660,7 @@ function CodeExecBody(c: ToolCtx) {
       {code && <CodeBlock code={code} lang={str(c.args?.language) || 'python'} />}
       {err && <ErrorBox text={err} />}
       {c.item.result && <TerminalOutput text={out} exitCode={exit} />}
-      <Thumbs refs={allMedia(c)} alt="Gambar hasil kode" />
+      <Thumbs refs={allMedia(c)} alt={ht('hermes.tr.code_img')} />
       <RawDetails c={c} />
     </div>
   );
@@ -680,12 +681,12 @@ function ReadFileBody(c: ToolCtx) {
       <div className="flex flex-wrap items-center gap-1.5">
         {p && <PathChip path={p} line={str(c.args?.offset) ? `${str(c.args?.offset)}` : undefined} />}
         {typeof total === 'number' && <span className="badge-gray">{total.toLocaleString('id-ID')} baris</span>}
-        {c.resObj?.truncated === true && <span className="badge-amber">terpotong</span>}
+        {c.resObj?.truncated === true && <span className="badge-amber">{ht('hermes.tr.truncated')}</span>}
       </div>
       <ErrorBox text={errorOf(c)} />
-      <Thumbs refs={allMedia(c)} alt="Gambar dari berkas" />
+      <Thumbs refs={allMedia(c)} alt={ht('hermes.tr.file_img')} />
       {content && (
-        <Collapsible label={`Isi berkas (${content.split('\n').length} baris)`}>
+        <Collapsible label={ht('hermes.tr.file_content', { n: content.split('\n').length })}>
           <CodeBlock code={content.slice(0, 30_000)} lang={langOf(p)} />
         </Collapsible>
       )}
@@ -721,8 +722,8 @@ function PatchBody(c: ToolCtx) {
         {files.map((f) => (
           <PathChip key={f} path={f} />
         ))}
-        {c.args?.replace_all === true && <span className="badge-gray">ganti semua</span>}
-        {c.resObj?.no_change === true && <span className="badge-gray">tidak ada perubahan</span>}
+        {c.args?.replace_all === true && <span className="badge-gray">{ht('hermes.tr.replace_all')}</span>}
+        {c.resObj?.no_change === true && <span className="badge-gray">{ht('hermes.tr.no_change')}</span>}
       </div>
       <ErrorBox text={errorOf(c)} />
       {lines && lines.length > 0 && <DiffView lines={lines} />}
@@ -742,10 +743,10 @@ function WriteFileBody(c: ToolCtx) {
       <div className="flex flex-wrap items-center gap-1.5">
         {p && <PathChip path={p} />}
         {typeof bytes === 'number' && <span className="badge-gray">{bytes.toLocaleString('id-ID')} byte</span>}
-        {c.resObj?.verified === true && <span className="badge-green">terverifikasi</span>}
+        {c.resObj?.verified === true && <span className="badge-green">{ht('hermes.tr.verified')}</span>}
       </div>
       <ErrorBox text={errorOf(c)} />
-      {lines && lines.length > 0 && <DiffView lines={lines} title={d.trim() ? 'Perubahan' : 'Isi baru'} />}
+      {lines && lines.length > 0 && <DiffView lines={lines} title={d.trim() ? ht('hermes.tr.change') : ht('hermes.tr.new_content')} />}
       <RawDetails c={c} />
     </div>
   );
@@ -761,8 +762,8 @@ function SearchFilesBody(c: ToolCtx) {
       <KV
         rows={[
           ['Pola', str(c.args?.pattern)],
-          ['Lokasi', str(c.args?.path)],
-          ['Jenis', str(c.args?.target) === 'files' ? 'nama berkas' : 'isi berkas'],
+          [ht('hermes.tr.location'), str(c.args?.path)],
+          [ht('hermes.tr.kind'), str(c.args?.target) === 'files' ? ht('hermes.tr.file_names') : ht('hermes.tr.file_contents')],
           ['Total', typeof total === 'number' ? total.toLocaleString('id-ID') : ''],
         ]}
       />
@@ -790,7 +791,7 @@ function SearchFilesBody(c: ToolCtx) {
           ))}
         </ul>
       )}
-      {o?.truncated === true && <p className="text-[11px] text-neutral-500">Hasil terpotong{str(o.limit_reason) ? `: ${str(o.limit_reason)}` : ''}.</p>}
+      {o?.truncated === true && <p className="text-[11px] text-neutral-500">{ht('hermes.tr.result_truncated', { reason: str(o.limit_reason) ? `: ${str(o.limit_reason)}` : '' })}</p>}
       <RawDetails c={c} />
     </div>
   );
@@ -804,8 +805,8 @@ function MemoryBody(c: ToolCtx) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {str(c.args?.target) && <span className="badge-dark">{str(c.args?.target) === 'user' ? 'Profil pengguna' : str(c.args?.target)}</span>}
-        {c.resObj?.success === true && <span className="badge-green">tersimpan</span>}
+        {str(c.args?.target) && <span className="badge-dark">{str(c.args?.target) === 'user' ? ht('hermes.tr.user_profile') : str(c.args?.target)}</span>}
+        {c.resObj?.success === true && <span className="badge-green">{ht('hermes.tr.saved')}</span>}
       </div>
       <ErrorBox text={errorOf(c)} />
       {ops.length > 0 && (
@@ -815,7 +816,7 @@ function MemoryBody(c: ToolCtx) {
             const act = str(o.action);
             return (
               <li key={i} className="rounded-lg border border-neutral-200 bg-white p-2 text-[12px]">
-                <span className={act === 'remove' ? 'badge-red' : act === 'patch' ? 'badge-amber' : 'badge-green'}>{act === 'add' ? 'tambah' : act === 'remove' ? 'hapus' : act === 'patch' ? 'ubah' : act || 'catat'}</span>
+                <span className={act === 'remove' ? 'badge-red' : act === 'patch' ? 'badge-amber' : 'badge-green'}>{act === 'add' ? ht('hermes.tr.act.add') : act === 'remove' ? ht('hermes.tr.act.remove') : act === 'patch' ? ht('hermes.tr.act.patch') : act || ht('hermes.tr.act.note')}</span>
                 {str(o.old_text) && <p className="mt-1 text-neutral-500 line-through">{str(o.old_text).slice(0, 400)}</p>}
                 {str(o.content) && <p className="mt-1 whitespace-pre-wrap text-ink-950">{str(o.content).slice(0, 800)}</p>}
               </li>
@@ -834,13 +835,13 @@ function SessionSearchBody(c: ToolCtx) {
   const list = (['results', 'sessions', 'matches', 'messages'] as const).map((k) => v?.[k]).find((x) => Array.isArray(x)) as unknown[] | undefined;
   return (
     <div className="space-y-2">
-      <KV rows={[['Kueri', str(c.args?.query)], ['Sesi', str(c.args?.session_id)]]} />
+      <KV rows={[[ht('hermes.tr.query'), str(c.args?.query)], [ht('hermes.tr.session'), str(c.args?.session_id)]]} />
       <ErrorBox text={errorOf(c)} />
       {list && list.length > 0 ? (
         <ul className="space-y-1">
           {list.slice(0, 12).map((x, i) => {
             const o = asObj(x) ?? {};
-            const title = str(o.title) || str(o.session_title) || str(o.session_id) || `Hasil ${i + 1}`;
+            const title = str(o.title) || str(o.session_title) || str(o.session_id) || ht('hermes.tr.result_n', { n: i + 1 });
             const snippet = str(o.snippet) || str(o.summary) || str(o.content) || str(o.preview);
             const when = str(o.started_at) || str(o.timestamp) || str(o.date);
             return (
@@ -882,7 +883,7 @@ function DelegateBody(c: ToolCtx) {
       <ErrorBox text={errorOf(c)} />
       {Array.from({ length: n }).map((_, i) => {
         const r = asObj(results[i]) ?? {};
-        const status = str(r.status) || (c.item.status === 'running' ? 'berjalan' : c.item.status === 'failed' ? 'gagal' : c.item.result ? 'selesai' : '');
+        const status = str(r.status) || (c.item.status === 'running' ? ht('hermes.tr.st.running') : c.item.status === 'failed' ? ht('hermes.tr.st.failed') : c.item.result ? ht('hermes.tr.st.done') : '');
         const body = str(r.summary) || str(r.result) || str(r.output) || str(r.final_response) || (i === 0 ? single : '');
         return (
           <div key={i} className="rounded-lg border border-neutral-200 bg-white p-2">
@@ -892,7 +893,7 @@ function DelegateBody(c: ToolCtx) {
             </div>
             {goals[i] && <p className="mt-1 text-[12.5px] font-medium text-ink-950">{goals[i]}</p>}
             {body && (
-              <Collapsible label="Hasil sub-agen">
+              <Collapsible label={ht('hermes.tr.subagent_result')}>
                 <div className="max-h-96 overflow-auto rounded-lg bg-neutral-50 p-2 text-[12.5px]">
                   <Markdown text={body.slice(0, 30_000)} />
                 </div>
@@ -930,12 +931,12 @@ function TodoInline(c: ToolCtx) {
   return (
     <div className="rounded-xl border border-neutral-200 bg-white p-3">
       <div className="mb-1.5 flex items-center gap-2 text-xs">
-        <span className="font-semibold text-ink-950">Daftar tugas Hermes</span>
+        <span className="font-semibold text-ink-950">{ht('hermes.tr.todo_title')}</span>
         <span className="text-neutral-500">
-          {done}/{todos.length} selesai
+          {ht('hermes.tr.todo_done', { done, total: todos.length })}
         </span>
       </div>
-      <ul className="space-y-1" aria-label="Daftar tugas">
+      <ul className="space-y-1" aria-label={ht('hermes.tr.todo_list')}>
         {todos.slice(0, 40).map((t) => {
           const isDone = t.status === 'completed';
           const active = t.status === 'in_progress';
@@ -944,8 +945,8 @@ function TodoInline(c: ToolCtx) {
             <li key={t.id} className={`flex items-start gap-2 text-[13px] ${t.parent ? 'ml-5' : ''}`}>
               <input type="checkbox" checked={isDone} readOnly disabled className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600" aria-label={t.content} />
               <span className={`${isDone ? 'text-neutral-400 line-through' : cancelled ? 'text-neutral-400 line-through' : active ? 'font-semibold text-ink-950' : 'text-neutral-700'}`}>{t.content}</span>
-              {active && <span className="badge-amber shrink-0 !py-0">dikerjakan</span>}
-              {cancelled && <span className="badge-gray shrink-0 !py-0">batal</span>}
+              {active && <span className="badge-amber shrink-0 !py-0">{ht('hermes.tr.in_progress')}</span>}
+              {cancelled && <span className="badge-gray shrink-0 !py-0">{ht('hermes.tr.cancelled')}</span>}
             </li>
           );
         })}
@@ -962,8 +963,8 @@ function VisionBody(c: ToolCtx) {
   return (
     <div className="space-y-2">
       {str(c.args?.question) && <p className="text-[12.5px] text-neutral-600">Pertanyaan: {str(c.args?.question)}</p>}
-      {img && mediaKind(img) === 'image' ? <MediaThumb refStr={img} alt="Gambar yang dianalisis" /> : img ? <PathChip path={img} /> : null}
-      <Thumbs refs={c.item.images ?? []} alt="Gambar" />
+      {img && mediaKind(img) === 'image' ? <MediaThumb refStr={img} alt={ht('hermes.tr.img_analyzed')} /> : img ? <PathChip path={img} /> : null}
+      <Thumbs refs={c.item.images ?? []} alt={ht('hermes.tr.img')} />
       <ErrorBox text={errorOf(c)} />
       {analysis && (
         <div className="rounded-lg bg-neutral-50 p-2 text-[13px]">
@@ -987,7 +988,7 @@ function ImageGenInline(c: ToolCtx) {
   return (
     <div className="flex flex-wrap gap-3">
       {refs.map((r, i) => (
-        <MediaThumb key={i} refStr={r} alt={`Gambar buatan Hermes${str(c.args?.prompt) ? `: ${firstLine(str(c.args?.prompt), 80)}` : ''}`} large />
+        <MediaThumb key={i} refStr={r} alt={ht('hermes.tr.img_by_hermes', { prompt: str(c.args?.prompt) ? `: ${firstLine(str(c.args?.prompt), 80)}` : '' })} large />
       ))}
     </div>
   );
@@ -1017,7 +1018,7 @@ function TtsBody(c: ToolCtx) {
   return (
     <div className="space-y-2">
       {str(c.args?.text) && <p className="rounded-lg bg-neutral-50 p-2 text-[12.5px] whitespace-pre-wrap">{str(c.args?.text).slice(0, 2000)}</p>}
-      <KV rows={[['Penyedia', str(c.resObj?.provider)], ['Berkas', str(c.resObj?.file_path)]]} />
+      <KV rows={[[ht('hermes.tr.provider'), str(c.resObj?.provider)], [ht('hermes.tr.file'), str(c.resObj?.file_path)]]} />
       <ErrorBox text={errorOf(c)} />
       <RawDetails c={c} />
     </div>
@@ -1078,8 +1079,8 @@ function ClarifyInline(c: ToolCtx) {
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-sm" aria-label="Pertanyaan dari Hermes">
-      <div className="mb-1 text-xs font-semibold text-sky-900">Hermes bertanya</div>
+    <form onSubmit={submit} className="rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-sm" aria-label={ht('hermes.tr.q_aria')}>
+      <div className="mb-1 text-xs font-semibold text-sky-900">{ht('hermes.tr.q_title')}</div>
       {qs.map((q, qi) => (
         <fieldset key={qi} className="mt-2" disabled={!!answered || !canAct}>
           <legend className="font-semibold text-ink-950">{q.question}</legend>
@@ -1103,12 +1104,12 @@ function ClarifyInline(c: ToolCtx) {
             </div>
           )}
           <label className="sr-only" htmlFor={`clar-${c.item.key}-${qi}`}>
-            Jawaban lain
+            {ht('hermes.tr.other_answer')}
           </label>
           <input
             id={`clar-${c.item.key}-${qi}`}
             className="input mt-1.5"
-            placeholder={q.choices.length ? 'Atau ketik jawaban lain…' : 'Ketik jawaban…'}
+            placeholder={q.choices.length ? ht('hermes.tr.ph_other') : ht('hermes.tr.ph_type')}
             value={free[qi] ?? ''}
             onChange={(e) => setFree((f) => ({ ...f, [qi]: e.target.value }))}
           />
@@ -1120,9 +1121,9 @@ function ClarifyInline(c: ToolCtx) {
         canAct && (
           <div className="mt-2 flex items-center gap-2">
             <button type="submit" className="btn-primary btn-sm" disabled={!compose()}>
-              Kirim jawaban
+              {ht('hermes.tr.send_answer')}
             </button>
-            <span className="text-[11px] text-neutral-500">Jawaban dikirim sebagai pesan ke Hermes.</span>
+            <span className="text-[11px] text-neutral-500">{ht('hermes.tr.answer_note')}</span>
           </div>
         )
       )}
@@ -1133,9 +1134,9 @@ function ClarifyInline(c: ToolCtx) {
 // ---------------------------------------------------------------- registry
 
 const R = {
-  web_search: { label: 'Pencarian web', summary: (c) => str(c.args?.query) || str(c.args?.q), Body: WebSearchBody },
+  web_search: { get label() { return ht('hermes.tr.l.web_search'); }, summary: (c) => str(c.args?.query) || str(c.args?.q), Body: WebSearchBody },
   web_extract: {
-    label: 'Ekstrak web',
+    get label() { return ht('hermes.tr.l.web_extract'); },
     summary: (c) => (Array.isArray(c.args?.urls) ? (c.args?.urls as unknown[]).map((u) => hostOf(str(u))).join(', ') : hostOf(str(c.args?.url))),
     Body: WebExtractBody,
   },
@@ -1146,52 +1147,52 @@ const R = {
     inline: { when: (c) => allMedia(c).some((r) => mediaKind(r) === 'image'), View: BrowserInline },
   },
   browser_vault: {
-    label: 'Vault browser',
+    get label() { return ht('hermes.tr.l.vault'); },
     summary: (c) => [str(c.args?.action), str(c.args?.handle) || str(c.args?.label)].filter(Boolean).join(' · '),
     Body: VaultBody,
     inline: { when: (c) => !!vaultNeed(c), View: VaultInline },
   },
   computer_use: {
-    label: 'Layar PC',
+    get label() { return ht('hermes.tr.l.screen'); },
     summary: computerSummary,
     Body: ComputerBody,
     inline: { when: (c) => allMedia(c).some((r) => mediaKind(r) === 'image'), View: ComputerInline },
   },
   terminal: { label: 'Terminal', summary: (c) => firstLine(str(c.args?.command) || str(c.args?.cmd) || str(c.args?.action)), Body: TerminalBody },
-  execute_code: { label: 'Eksekusi kode', summary: (c) => firstLine(str(c.args?.code)), Body: CodeExecBody },
-  read_file: { label: 'Baca berkas', summary: filePath, Body: ReadFileBody },
-  write_file: { label: 'Tulis berkas', summary: filePath, Body: WriteFileBody },
-  patch: { label: 'Ubah berkas', summary: (c) => filePath(c) || firstLine(str(c.args?.patch)), Body: PatchBody },
-  search_files: { label: 'Cari berkas', summary: (c) => [str(c.args?.pattern), str(c.args?.path)].filter(Boolean).join(' di '), Body: SearchFilesBody },
+  execute_code: { get label() { return ht('hermes.tr.l.exec'); }, summary: (c) => firstLine(str(c.args?.code)), Body: CodeExecBody },
+  read_file: { get label() { return ht('hermes.tr.l.read'); }, summary: filePath, Body: ReadFileBody },
+  write_file: { get label() { return ht('hermes.tr.l.write'); }, summary: filePath, Body: WriteFileBody },
+  patch: { get label() { return ht('hermes.tr.l.patch'); }, summary: (c) => filePath(c) || firstLine(str(c.args?.patch)), Body: PatchBody },
+  search_files: { get label() { return ht('hermes.tr.l.search'); }, summary: (c) => [str(c.args?.pattern), str(c.args?.path)].filter(Boolean).join(ht('hermes.tr.in')), Body: SearchFilesBody },
   memory: {
-    label: 'Memori',
+    get label() { return ht('hermes.tr.l.memory'); },
     summary: (c) => {
       const ops = Array.isArray(c.args?.operations) ? (c.args?.operations as unknown[]).length : 0;
       return [str(c.args?.target), ops ? `${ops} perubahan` : str(c.args?.action)].filter(Boolean).join(' · ');
     },
     Body: MemoryBody,
   },
-  session_search: { label: 'Cari sesi', summary: (c) => str(c.args?.query) || str(c.args?.session_id), Body: SessionSearchBody },
+  session_search: { get label() { return ht('hermes.tr.l.sessions'); }, summary: (c) => str(c.args?.query) || str(c.args?.session_id), Body: SessionSearchBody },
   delegate_task: {
-    label: 'Sub-agen',
+    get label() { return ht('hermes.tr.l.sub'); },
     summary: (c) => {
       const g = delegateGoals(c);
-      return g.length > 1 ? `${g.length} tugas paralel` : firstLine(g[0] ?? '');
+      return g.length > 1 ? ht('hermes.tr.parallel', { n: g.length }) : firstLine(g[0] ?? '');
     },
     Body: DelegateBody,
   },
   todo: {
-    label: 'Daftar tugas',
+    get label() { return ht('hermes.tr.l.todo'); },
     summary: (c) => {
       const t = todosOf(c);
-      return t.length ? `${t.filter((x) => x.status === 'completed').length}/${t.length} selesai` : '';
+      return t.length ? ht('hermes.tr.n_done', { done: t.filter((x) => x.status === 'completed').length, total: t.length }) : '';
     },
     Body: (c: ToolCtx) => <RawDetails c={c} />,
     inline: { when: (c) => todosOf(c).length > 0, View: TodoInline },
   },
-  vision_analyze: { label: 'Analisis gambar', summary: (c) => firstLine(str(c.args?.question)) || fileName(str(c.args?.image_url)), Body: VisionBody },
+  vision_analyze: { get label() { return ht('hermes.tr.l.vision'); }, summary: (c) => firstLine(str(c.args?.question)) || fileName(str(c.args?.image_url)), Body: VisionBody },
   image_generate: {
-    label: 'Buat gambar',
+    get label() { return ht('hermes.tr.l.image'); },
     summary: (c) => firstLine(str(c.args?.prompt)),
     Body: (c: ToolCtx) => (
       <div className="space-y-2">
@@ -1203,13 +1204,13 @@ const R = {
     inline: { when: (c) => imageRefs(c).length > 0, View: ImageGenInline },
   },
   text_to_speech: {
-    label: 'Suara (TTS)',
+    get label() { return ht('hermes.tr.l.tts'); },
     summary: (c) => firstLine(str(c.args?.text), 60),
     Body: TtsBody,
     inline: { when: (c) => audioRefs(c).length > 0, View: AudioInline },
   },
   clarify: {
-    label: 'Pertanyaan',
+    get label() { return ht('hermes.tr.l.clarify'); },
     summary: (c) => firstLine(clarifyQs(c)[0]?.question ?? ''),
     Body: (c: ToolCtx) => <RawDetails c={c} />,
     inline: { when: (c) => clarifyQs(c).length > 0, View: ClarifyInline },

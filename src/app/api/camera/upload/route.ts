@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -18,9 +20,9 @@ export async function POST(req: NextRequest) {
   if (g.res) return g.res;
   const sp = req.nextUrl.searchParams;
   const n = Number(sp.get('n'));
-  if (!Number.isInteger(n) || n < 0 || n > 400) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!Number.isInteger(n) || n < 0 || n > 400) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const len = Number(req.headers.get('content-length'));
-  if (Number.isFinite(len) && len > CHUNK_MAX) return NextResponse.json({ error: 'Potongan terlalu besar.' }, { status: 413 });
+  if (Number.isFinite(len) && len > CHUNK_MAX) return NextResponse.json({ error: reqT(req)('camera.err.chunk_big') }, { status: 413 });
   const buf = Buffer.from(await req.arrayBuffer());
   const kind = sp.get('kind') === 'snapshot' ? 'snapshot' : 'clip';
   const last = sp.get('last') === '1';

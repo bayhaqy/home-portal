@@ -11,7 +11,17 @@ const root = path.join(__dirname, '..');
 const dictDir = path.join(root, 'src', 'lib', 'i18n');
 
 function parseDict(file) {
-  const text = fs.readFileSync(path.join(dictDir, file), 'utf8');
+  let text = fs.readFileSync(path.join(dictDir, file), 'utf8');
+  // Namespace files (ns/*.ts) export both `en` and `id`; take the block for this language.
+  const lang = file.replace('.ts', '');
+  const nsDir = path.join(dictDir, 'ns');
+  if (fs.existsSync(nsDir)) {
+    for (const f of fs.readdirSync(nsDir).filter((x) => x.endsWith('.ts'))) {
+      const src = fs.readFileSync(path.join(nsDir, f), 'utf8');
+      const m = new RegExp('export const ' + lang + ' = \\{([\\s\\S]*?)^\\}', 'm').exec(src);
+      if (m) text += '\n' + m[1];
+    }
+  }
   const map = new Map();
   const dups = [];
   const re = /^\s*'((?:[^'\\]|\\.)+)':\s*'((?:[^'\\]|\\.)*)',\s*$/gm;

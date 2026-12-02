@@ -84,6 +84,6 @@ Modul: `server/hermes-workspace.js` (+ `-core.js` logika murni, `-store.js` SQLi
 - **Kategori otomatis**: panggilan satu kali ke sesi tersembunyi "Workspace · kategori" (effort `minimal`, timeout 60 dtk, rotasi sesi tiap 30 pemakaian); gagal -> "Lainnya", dicoba lagi hingga 3 kali dengan jeda 5 menit.
 - Tes: `node --test server/tests/hermes-workspace.test.js`.
 
-## Jalur ke Hermes: portal vs webapp (lihat `docs/HERMES-PARITY.md`)
+## Jalur ke Hermes: portal vs webapp
 
 Chat, run, dan sesi (`/v1/runs`, `/api/sessions`) memakai kunci API gateway di proses gateway yang SAMA dengan webapp.example.com (listener 8642 dan 9120 milik satu proses), jadi sesi dan transkripnya satu sumber. Fitur khusus webapp (skill, memori, analitik, audio, riwayat cron) tidak ada di listener 8642; portal mencapainya lewat `server/hermes-webapp-client.js` (`/api/hermes/webapp/**`). Tugas terjadwal (cron) memakai `/api/jobs` pada gateway dengan kunci API yang sama = penyimpanan job yang sama dengan webapp.

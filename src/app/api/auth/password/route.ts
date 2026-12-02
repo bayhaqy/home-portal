@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       username: user.username,
       action: 'auth.password.failed',
-      detail: 'old password wrong',
+      detail: 'password lama salah',
       severity: 'warning',
       ...ctx,
     });
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
     userId: user.id,
     username: user.username,
     action: 'auth.password.changed',
-    detail: `${revoked} other sessions revoked`,
+    detail: `${revoked} sesi lain dicabut`,
     ...ctx,
   });
   return NextResponse.json({ ok: true, revokedSessions: revoked });

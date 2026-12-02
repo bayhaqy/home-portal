@@ -187,9 +187,9 @@ export default function LoginClient({ brand }: { brand: string }) {
         <p className="relative text-xs text-neutral-400">{t('login.restricted')}</p>
       </aside>
 
-      <main className="flex flex-col items-center justify-center bg-ink-950 px-4 py-8 lg:bg-neutral-50" style={{ paddingTop: 'max(2rem, env(safe-area-inset-top))', paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
-        <div className="mb-4 flex w-full max-w-sm justify-end">
-          <LanguageSwitcher />
+      <main className="relative flex flex-col items-center justify-center bg-ink-950 px-4 py-8 lg:bg-neutral-50" style={{ paddingTop: 'max(2rem, env(safe-area-inset-top))', paddingBottom: 'max(2rem, env(safe-area-inset-bottom))' }}>
+        <div className="absolute top-3 right-3 z-10 sm:top-4 sm:right-4" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+          <LanguageSwitcher variant="login" />
         </div>
         <div className="mb-6 flex items-center gap-3 text-white lg:hidden">
           <BrandMark className="h-11 w-11" />

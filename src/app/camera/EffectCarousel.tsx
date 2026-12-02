@@ -3,6 +3,7 @@
 // Horizontal effect picker. Each tile is a live thumbnail of the current frame run through that
 // effect (low-res, ~2 fps, so it costs next to nothing). Snap-scrolls on touch.
 import { useEffect, useRef } from 'react';
+import { useT } from '@/lib/i18n/client';
 import { createEffect, EFFECT_LIST, type EffectId } from './effects';
 import type { FrameEl } from './Stage';
 
@@ -38,13 +39,14 @@ function Thumb({ id, el, live }: { id: EffectId; el: FrameEl | null; live: boole
 }
 
 export default function EffectCarousel({ value, onChange, el, live }: { value: EffectId; onChange: (id: EffectId) => void; el: FrameEl | null; live: boolean }) {
+  const t = useT();
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const b = rail.current?.querySelector<HTMLElement>('[aria-checked="true"]');
     b?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [value]);
   return (
-    <div ref={rail} role="radiogroup" aria-label="Efek kamera" className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={rail} role="radiogroup" aria-label={t('camera.fx.aria')} className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {EFFECT_LIST.map((f) => {
         const on = f.id === value;
         return (
@@ -53,7 +55,7 @@ export default function EffectCarousel({ value, onChange, el, live }: { value: E
             type="button"
             role="radio"
             aria-checked={on}
-            title={f.hint}
+            title={t(f.hint)}
             onClick={() => onChange(f.id)}
             className={`group w-[88px] shrink-0 snap-center text-center transition-transform sm:w-[104px] ${on ? '-translate-y-0.5' : ''}`}
           >
@@ -61,7 +63,7 @@ export default function EffectCarousel({ value, onChange, el, live }: { value: E
               {live ? <Thumb id={f.id} el={el} live={live} /> : <span className="absolute inset-0 bg-gradient-to-br from-ink-800 to-ink-950" />}
               {on && <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-brand-500 ring-2 ring-white/80" />}
             </span>
-            <span className={`mt-1.5 block text-[11px] font-semibold ${on ? 'text-brand-700' : 'text-neutral-600'}`}>{f.label}</span>
+            <span className={`mt-1.5 block text-[11px] font-semibold ${on ? 'text-brand-700' : 'text-neutral-600'}`}>{t(f.label)}</span>
           </button>
         );
       })}

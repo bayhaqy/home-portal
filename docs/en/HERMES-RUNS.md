@@ -83,6 +83,6 @@ Modules: `server/hermes-workspace.js` (+ `-core.js` pure logic, `-store.js` SQLi
 - **Automatic category**: a one-shot call to a hidden session "Workspace · category" (effort `minimal`, 60-second timeout, session rotated every 30 uses); on failure -> "Other", retried up to 3 times with a 5-minute pause.
 - Tests: `node --test server/tests/hermes-workspace.test.js`.
 
-## Routes to Hermes: portal vs webapp (see `docs/HERMES-PARITY.md`)
+## Routes to Hermes: portal vs webapp
 
 Chat, runs and sessions (`/v1/runs`, `/api/sessions`) use the gateway API key in the SAME gateway process as webapp.example.com (listeners 8642 and 9120 belong to one process), so sessions and their transcripts have a single source. Webapp-only features (skills, memory, analytics, audio, cron history) are not on listener 8642; the portal reaches them through `server/hermes-webapp-client.js` (`/api/hermes/webapp/**`). Scheduled tasks (cron) use `/api/jobs` on the gateway with the same API key = the same job store as the webapp.

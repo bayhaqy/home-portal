@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesGuard } from '@/lib/hermes';
 import { webappClient } from '@/lib/hermes-webapp';
 
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
  * generated or sent by this check. `local` stays unavailable (kept for older clients).
  */
 export async function GET(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   let ok = false;
@@ -20,13 +22,13 @@ export async function GET(req: NextRequest) {
   try {
     const a = await webappClient().availability();
     ok = a.web.available;
-    if (!ok) reason = 'Dasbor/webapp Hermes tidak berjalan.';
+    if (!ok) reason = tr('hermes.api.webapp_down');
   } catch {
-    reason = 'Hermes tidak dapat dihubungi.';
+    reason = tr('hermes.api.hermes_down');
   }
   const hermes = { available: ok, reason };
   return NextResponse.json(
-    { stt: { hermes, local: { available: false, reason: 'Tidak dipakai.' } }, tts: { hermes, local: { available: false, reason: 'Tidak dipakai.' } } },
+    { stt: { hermes, local: { available: false, reason: tr('hermes.api.unused') } }, tts: { hermes, local: { available: false, reason: tr('hermes.api.unused') } } },
     { headers: { 'cache-control': 'no-store' } },
   );
 }

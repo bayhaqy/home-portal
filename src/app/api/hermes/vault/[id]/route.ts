@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard, requireVaultMfa } from '@/lib/hermes';
 import { parseVaultBody, validVaultId, vaultRemove, vaultReplace } from '@/lib/hermes-vault';
 
@@ -12,10 +13,11 @@ type Ctx = { params: Promise<{ id: string }> };
  * update: a new item is added and the old one removed, so the handle changes).
  */
 export async function PUT(req: NextRequest, { params }: Ctx) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating: true });
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validVaultId(id)) return NextResponse.json({ error: 'ID tidak valid' }, { status: 400 });
+  if (!validVaultId(id)) return NextResponse.json({ error: tr('hermes.api.bad_id') }, { status: 400 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const mfa = await requireVaultMfa(req, g.user, body?.code);
   if (mfa) return mfa;
@@ -24,7 +26,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   const r = await vaultReplace(id, input);
   if ('error' in r) {
     return NextResponse.json(
-      { error: r.error === 'not_found' ? 'Item tidak ditemukan.' : r.error },
+      { error: r.error === 'not_found' ? tr('hermes.api.item_nf') : r.error },
       { status: r.error === 'not_found' ? 404 : 400 },
     );
   }
@@ -34,17 +36,18 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
 
 /** DELETE /api/hermes/vault/:id {code} */
 export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating: true });
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validVaultId(id)) return NextResponse.json({ error: 'ID tidak valid' }, { status: 400 });
+  if (!validVaultId(id)) return NextResponse.json({ error: tr('hermes.api.bad_id') }, { status: 400 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const mfa = await requireVaultMfa(req, g.user, body?.code);
   if (mfa) return mfa;
   const label = typeof body?.label === 'string' ? body.label.slice(0, 80) : '';
   const r = await vaultRemove(id);
   if ('error' in r) return NextResponse.json({ error: r.error }, { status: 502 });
-  if (!r.removed) return NextResponse.json({ error: 'Item tidak ditemukan.' }, { status: 404 });
+  if (!r.removed) return NextResponse.json({ error: tr('hermes.api.item_nf') }, { status: 404 });
   hermesAudit(req, g.user, 'hermes.vault.delete', `name="${label || '-'}" handle=${id}`, 'warning');
   return NextResponse.json({ removed: true });
 }

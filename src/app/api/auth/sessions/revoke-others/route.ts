@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     userId: g.user.id,
     username: g.user.username,
     action: 'auth.session.revoke_all',
-    detail: `${n} other sessions revoked`,
+    detail: `${n} sesi lain dicabut`,
     ...auditCtx(req),
   });
   return NextResponse.json({ ok: true, revoked: n });

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard, readJson } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +18,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const g = cameraGuard(req, { mutating: true });
   if (g.res) return g.res;
   const id = await personId(ctx);
-  if (!id) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!id) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const body = await readJson(req);
   const patch: { name?: unknown; note?: unknown } = {};
   if ('name' in body) patch.name = body.name;
   if ('note' in body) patch.note = body.note;
   const r = camera().faces.update(id, patch);
-  if (!r.ok || !r.person) return NextResponse.json({ error: r.error || 'Gagal menyimpan.' }, { status: r.status ?? 400 });
+  if (!r.ok || !r.person) return NextResponse.json({ error: r.error || reqT(req)('camera.err.save') }, { status: r.status ?? 400 });
   cameraAudit(req, g.user, r.renamed ? 'camera.face.person.rename' : 'camera.face.person.edit', `person=${id}`, 'warning');
   return NextResponse.json({ person: r.person });
 }
@@ -32,9 +34,9 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   const g = cameraGuard(req, { mutating: true });
   if (g.res) return g.res;
   const id = await personId(ctx);
-  if (!id) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!id) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const r = camera().faces.remove(id);
-  if (!r.ok) return NextResponse.json({ error: r.error || 'Gagal menghapus.' }, { status: r.status ?? 400 });
+  if (!r.ok) return NextResponse.json({ error: r.error || reqT(req)('camera.err.delete') }, { status: r.status ?? 400 });
   cameraAudit(req, g.user, 'camera.face.person.delete', `person=${id} samples=${r.samples ?? 0}`, 'warning');
   return NextResponse.json({ ok: true });
 }

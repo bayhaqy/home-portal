@@ -3,10 +3,11 @@
 import { useEffect } from 'react';
 import { IconButton } from '@/components/ui';
 import { IconWave } from './icons';
+import { ht } from '../i18n-helper';
 
 /** Composer / header button that opens Mode Suara. Drop it next to the attach button. */
 export function VoiceButton({ onOpen, disabled }: { onOpen: () => void; disabled?: boolean }) {
-  return <IconButton aria-label="Mode Suara" tooltip="Mode Suara (Ctrl+Shift+V)" icon={<IconWave />} onClick={onOpen} disabled={disabled} />;
+  return <IconButton aria-label={ht('hermes.vo.btn')} tooltip={ht('hermes.vo.btn_tip')} icon={<IconWave />} onClick={onOpen} disabled={disabled} />;
 }
 
 /** Ctrl+Shift+V toggles Mode Suara (ignored while typing in a field only when combined with paste intent: it never is). */

@@ -8,6 +8,7 @@ import { IconCamera, IconClock, IconLightbulb, IconMoon, IconTarget, cn, Dot } f
 import { IdeaCapture } from './IdeasPanel';
 import { fmtClock, fmtIn, type WorkspaceStatus } from './workspace-api';
 import type { RightTab } from './RightPanel';
+import { ht } from './i18n-helper';
 
 function Item({ onClick, tone = 'quiet', icon, children, title, pressed }: { onClick?: () => void; tone?: 'quiet' | 'alert' | 'strong'; icon?: ReactNode; children: ReactNode; title?: string; pressed?: boolean }) {
   const cls = cn(
@@ -38,42 +39,42 @@ export default function WorkspaceStrip({ status, onOpenTab, onOpenMain, mainActi
   }, []);
   if (!status) return null;
   return (
-    <div className="shrink-0 border-b border-line" role="region" aria-label="Status Hermes Workspace">
+    <div className="shrink-0 border-b border-line" role="region" aria-label={ht('hermes.wst.region')}>
       <div className="hide-scrollbar flex items-center gap-0.5 overflow-x-auto px-2 py-1 sm:px-3">
         <Item tone={status.running ? 'strong' : 'quiet'} title={status.runningTitle ?? undefined} icon={<Dot tone={status.running ? 'accent' : 'ok'} live={status.running} />}>
-          {status.running ? 'Main bekerja' : 'Siaga'}
+          {status.running ? ht('hermes.wst.main_busy') : ht('hermes.wst.standby')}
         </Item>
         {status.unread > 0 && !mainActive && (
-          <Item tone="alert" onClick={onOpenMain} title="Buka pesan proaktif di Main">
-            {status.unread} pesan baru
+          <Item tone="alert" onClick={onOpenMain} title={ht('hermes.wst.open_proactive')}>
+            {ht('hermes.wst.new_msgs', { n: status.unread })}
           </Item>
         )}
         {status.goalsOverdue > 0 && (
           <Item tone="alert" onClick={() => onOpenTab('goals')} icon={<IconTarget size={14} />}>
-            {status.goalsOverdue} lewat tenggat
+            {ht('hermes.wst.overdue', { n: status.goalsOverdue })}
           </Item>
         )}
         {status.goalsDueToday > 0 && (
           <Item onClick={() => onOpenTab('goals')} icon={<IconTarget size={14} />}>
-            {status.goalsDueToday} jatuh tempo hari ini
+            {ht('hermes.wst.due_today', { n: status.goalsDueToday })}
           </Item>
         )}
-        <Item onClick={() => onOpenTab('workspace')} title="Pengaturan Workspace" icon={status.proactiveEnabled && status.quietNow ? <IconMoon size={14} /> : <IconClock size={14} />}>
-          {status.proactiveEnabled ? (status.quietNow ? 'Jam tenang' : status.nextWakeAt ? <span className="tnum">{`${fmtClock(status.nextWakeAt)} · ${fmtIn(status.nextWakeAt, now)}`}</span> : 'Proaktif') : 'Proaktif mati'}
+        <Item onClick={() => onOpenTab('workspace')} title={ht('hermes.wst.ws_settings')} icon={status.proactiveEnabled && status.quietNow ? <IconMoon size={14} /> : <IconClock size={14} />}>
+          {status.proactiveEnabled ? (status.quietNow ? ht('hermes.wst.quiet') : status.nextWakeAt ? <span className="tnum">{`${fmtClock(status.nextWakeAt)} · ${fmtIn(status.nextWakeAt, now)}`}</span> : ht('hermes.wst.proactive')) : ht('hermes.wst.proactive_off')}
         </Item>
         {status.camera.available && (
-          <Item tone={status.camera.armed ? 'alert' : 'quiet'} title="Status kamera rumah" icon={<IconCamera size={14} />}>
-            {status.camera.armed === null ? 'Kamera' : status.camera.armed ? 'Siaga' : 'Mati'}
+          <Item tone={status.camera.armed ? 'alert' : 'quiet'} title={ht('hermes.wst.cam_title')} icon={<IconCamera size={14} />}>
+            {status.camera.armed === null ? ht('hermes.wst.cam') : status.camera.armed ? ht('hermes.wst.cam_armed') : ht('hermes.wst.cam_off')}
           </Item>
         )}
         {!hasMain && (
-          <Item onClick={onOpenMain} title="Buat sesi Main">
-            Mulai Main
+          <Item onClick={onOpenMain} title={ht('hermes.wst.make_main')}>
+            {ht('hermes.wst.start_main')}
           </Item>
         )}
         <span className="ml-auto flex shrink-0 pl-2">
           <Item onClick={() => setIdea((v) => !v)} pressed={idea} icon={<IconLightbulb size={14} />}>
-            Ide
+            {ht('hermes.wst.idea')}
           </Item>
         </span>
       </div>

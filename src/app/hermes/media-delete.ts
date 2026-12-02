@@ -2,8 +2,9 @@
 // deleted from the server, the DELETE calls, and the selection / long-press hooks.
 import { useCallback, useRef, useState } from 'react';
 import { isLocalPath } from './media';
+import { ht } from './i18n-helper';
 
-export const DELETE_WARNING = 'Berkas dihapus dari laptop server dan tidak bisa dikembalikan.';
+export const deleteWarning = () => ht('hermes.md.warn');
 
 export type DelTarget = { type: 'hermes'; path: string } | { type: 'camera'; id: number };
 

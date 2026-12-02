@@ -9,6 +9,7 @@
 //                     /api/camera/listen played through WebAudio). Starts only on user press.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { levelFraction } from '../../../server/camera-audio';
+import { ct } from './lang';
 import { createDenoisedStream, micConstraints, type DenoisedStream, type DenoiseMode } from '@/lib/audio/denoise';
 
 type Ctor = typeof AudioContext;
@@ -16,10 +17,10 @@ const audioCtor = (): Ctor | null => (typeof window === 'undefined' ? null : (wi
 
 export function micErrorText(e: unknown): string {
   const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan browser, lalu tekan tombol mikrofon lagi.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Perangkat ini tidak punya mikrofon.';
-  if (name === 'NotReadableError' || name === 'AbortError') return 'Mikrofon sedang dipakai aplikasi lain.';
-  return 'Mikrofon tidak bisa dibuka.';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return ct()('camera.mic.err_denied');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return ct()('camera.mic.err_none');
+  if (name === 'NotReadableError' || name === 'AbortError') return ct()('camera.mic.err_busy');
+  return ct()('camera.mic.err_open');
 }
 
 /** RMS of float samples -> 0..1 meter value. */
@@ -73,7 +74,7 @@ export function useDeviceMic(mode: DenoiseMode = 'standard') {
     setNote('');
     if (stream.current) return stream.current;
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Browser ini tidak mengizinkan mikrofon (butuh HTTPS).');
+      setError(ct()('camera.mic.err_https'));
       return null;
     }
     try {
@@ -224,11 +225,11 @@ export function useTalk(mode: DenoiseMode = 'standard') {
     setExpiring(0);
     const AC = audioCtor();
     if (!AC || typeof AudioWorkletNode === 'undefined') {
-      setError('Browser ini belum mendukung interkom (butuh AudioWorklet dan HTTPS).');
+      setError(ct()('camera.talk.err_worklet'));
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Browser ini tidak mengizinkan mikrofon (butuh HTTPS).');
+      setError(ct()('camera.mic.err_https'));
       return;
     }
     setPhase('connecting');
@@ -300,7 +301,8 @@ export function useTalk(mode: DenoiseMode = 'standard') {
       ws.onclose = (e) => {
         if (!run.current || run.current.ws !== ws) return;
         if (!e.wasClean || e.code >= 4000) {
-          const text = e.code === 4009 ? 'Ada sesi bicara lain yang berjalan.' : e.code === 4003 ? 'Bicara ke laptop belum diaktifkan atau tidak diizinkan.' : e.code === 4011 ? 'Pemutar suara di laptop tidak tersedia.' : 'Sambungan interkom terputus.';
+          const tt = ct();
+          const text = e.code === 4009 ? tt('camera.talk.err_4009') : e.code === 4003 ? tt('camera.talk.err_4003') : e.code === 4011 ? tt('camera.talk.err_4011') : tt('camera.talk.err_drop');
           setError((prev) => prev || text);
         }
         teardown();
@@ -314,7 +316,7 @@ export function useTalk(mode: DenoiseMode = 'standard') {
       if (ctx) void ctx.close().catch(() => {});
       run.current = null;
       setPhase('idle');
-      setError(e instanceof DOMException ? micErrorText(e) : 'Interkom tidak bisa dimulai.');
+      setError(e instanceof DOMException ? micErrorText(e) : ct()('camera.talk.err_start'));
     }
   }, [flush, teardown]);
 
@@ -381,7 +383,7 @@ export function useServerListen() {
     setError('');
     const AC = audioCtor();
     if (!AC) {
-      setError('Browser ini tidak bisa memutar suara langsung.');
+      setError(ct()('camera.listen.err_play'));
       return;
     }
     setBusy(true);
@@ -398,7 +400,7 @@ export function useServerListen() {
       const res = await fetch(`/api/camera/listen?t=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store', signal: ac.signal });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error || `Gagal (${res.status})`);
+        throw new Error(body?.error || ct()('camera.fail_status', { n: res.status }));
       }
       setOn(true);
       setBusy(false);
@@ -440,10 +442,10 @@ export function useServerListen() {
           setLevel(meterOf(ch));
         }
       }
-      throw new Error('Siaran suara server terputus.');
+      throw new Error(ct()('camera.listen.err_drop'));
     } catch (e) {
       if (ac.signal.aborted) return;
-      setError(e instanceof Error ? e.message : 'Suara server tidak bisa diputar.');
+      setError(e instanceof Error ? e.message : ct()('camera.listen.err_fail'));
       stop();
     }
   }, [stop]);

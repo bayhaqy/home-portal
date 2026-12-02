@@ -10,6 +10,7 @@
 // short sentences into one request (max 600 chars). On any failure the wrapper engines in engines.ts
 // fall back to the browser engines, so Mode Suara keeps working.
 import { Endpointer, rmsFromBytes } from './vad';
+import { ht } from '../i18n-helper';
 import type { SttEngine, SttError, SttHandlers, TtsEngine, TtsEvents } from './engines';
 
 const API = '/api/hermes/webapp/audio';
@@ -53,7 +54,7 @@ let availCache: { at: number; v: EngineAvailability } | null = null;
 /** Cached (60 s) feature detection against the portal; never throws. */
 export async function hermesEngineAvailability(force = false): Promise<EngineAvailability> {
   if (!force && availCache && Date.now() - availCache.at < 60_000) return availCache.v;
-  let v: EngineAvailability = { stt: false, tts: false, reason: 'Hermes tidak dapat dihubungi' };
+  let v: EngineAvailability = { stt: false, tts: false, reason: ht('hermes.vo.unreach') };
   try {
     const r = await fetch('/api/hermes/voice/engines', { cache: 'no-store' });
     if (r.ok) {

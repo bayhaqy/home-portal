@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
 import { Icon, type IconName } from './icons';
-import { MOD_VK, SPECIAL_GROUPS, VK, charToVk, codeToVk, type Modifier, type SpecialKey } from './keymap';
+import { MOD_VK, SPECIAL_GROUPS, VK, charToVk, codeToVk, type Modifier, type SpecialKey, type Txt } from './keymap';
 import { decodeTile, isScreenInfo, parseFrame, type ScreenInfo } from './protocol';
 
 type Status = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
@@ -45,11 +47,11 @@ type Gesture =
       wx: number;
     };
 
-const PRESETS: { id: Preset; label: string; desc: string }[] = [
-  { id: 'auto', label: 'Otomatis', desc: 'Menyesuaikan dengan kecepatan koneksi' },
-  { id: 'hemat', label: 'Hemat data', desc: 'Resolusi 50%, cocok untuk data seluler' },
-  { id: 'seimbang', label: 'Seimbang', desc: 'Resolusi 75%, tajam & ringan' },
-  { id: 'tajam', label: 'Tajam', desc: 'Resolusi penuh, butuh koneksi cepat' },
+const PRESETS: { id: Preset; label: MessageKey; desc: MessageKey }[] = [
+  { id: 'auto', label: 'remote.preset.auto', desc: 'remote.preset.auto_d' },
+  { id: 'hemat', label: 'remote.preset.low', desc: 'remote.preset.low_d' },
+  { id: 'seimbang', label: 'remote.preset.balanced', desc: 'remote.preset.balanced_d' },
+  { id: 'tajam', label: 'remote.preset.sharp', desc: 'remote.preset.sharp_d' },
 ];
 
 const NO_RETRY_CODES = new Set([4001, 4003, 4009, 4010]);
@@ -131,6 +133,7 @@ function SheetPanel({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div
       role="dialog"
@@ -148,7 +151,7 @@ function SheetPanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup panel"
+          aria-label={t('remote.close_panel')}
           className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-neutral-300 hover:bg-white/10 hover:text-white"
         >
           <Icon name="close" />
@@ -160,6 +163,8 @@ function SheetPanel({
 }
 
 export default function DesktopViewer({ username }: { username: string }) {
+  const t = useT();
+  const tx = (v: Txt): string => (typeof v === 'string' ? v : t(v.key));
   // ---------------------------------------------------------------- refs
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -245,8 +250,8 @@ export default function DesktopViewer({ username }: { username: string }) {
   };
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showToast = (t: string) => {
-    setToast(t);
+  const showToast = (msg: string) => {
+    setToast(msg);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3500);
   };
@@ -298,7 +303,7 @@ export default function DesktopViewer({ username }: { username: string }) {
   /** Press a key combo, adding latched modifiers (one-shot). */
   const sendKeys = (keys: number[]) => {
     if (!canInput()) {
-      if (viewOnlyRef.current) showToast('Mode lihat saja — input dinonaktifkan');
+      if (viewOnlyRef.current) showToast(t('remote.toast.input_disabled'));
       return;
     }
     const mods = activeMods().filter((m) => !keys.includes(m));
@@ -479,16 +484,16 @@ export default function DesktopViewer({ username }: { username: string }) {
     if (!clipWantedRef.current) return;
     clipWantedRef.current = false;
     if (!text) {
-      showToast('Clipboard PC kosong (atau bukan teks)');
+      showToast(t('remote.toast.pc_clip_empty'));
       return;
     }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(text).then(
-        () => showToast(`Disalin ke perangkat (${text.length} karakter)`),
-        () => showToast('Tidak bisa menyalin otomatis — salin dari kotak teks'),
+        () => showToast(t('remote.toast.copied_device', { n: text.length })),
+        () => showToast(t('remote.toast.copy_auto_failed')),
       );
     } else {
-      showToast('Salin manual dari kotak teks');
+      showToast(t('remote.toast.copy_manual'));
     }
   };
 
@@ -521,7 +526,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       ws = new WebSocket(url);
     } catch {
       setStatus('failed');
-      setMessage('Browser tidak bisa membuka koneksi WebSocket.');
+      setMessage(t('remote.msg.no_ws'));
       return;
     }
     ws.binaryType = 'arraybuffer';
@@ -580,7 +585,7 @@ export default function DesktopViewer({ username }: { username: string }) {
           break;
         case 'viewonly':
           setViewOnly(m.on === true);
-          showToast(m.on === true ? 'Mode lihat saja aktif' : 'Kontrol penuh aktif');
+          showToast(m.on === true ? t('remote.toast.viewonly_on') : t('remote.toast.control_on'));
           break;
         case 'preset':
           if (typeof m.preset === 'string' && PRESETS.some((p) => p.id === m.preset)) setPreset(m.preset as Preset);
@@ -607,7 +612,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       }
       if (NO_RETRY_CODES.has(ev.code)) {
         setStatus('failed');
-        setMessage(fatal ?? 'Koneksi ditolak server.');
+        setMessage(fatal ?? t('remote.msg.refused'));
         return;
       }
       const n = retryRef.current.attempt + 1;
@@ -615,7 +620,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       setAttempt(n);
       if (n > 10) {
         setStatus('failed');
-        setMessage('Tidak bisa tersambung ke PC. Coba lagi nanti.');
+        setMessage(t('remote.msg.unreachable'));
         return;
       }
       setStatus('reconnecting');
@@ -669,7 +674,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       if (kb && kb.lock) await kb.lock().catch(() => undefined);
       if (!isTouch) stageRef.current?.focus({ preventScroll: true });
     } catch {
-      showToast('Layar penuh tidak didukung browser ini');
+      showToast(t('remote.toast.no_fullscreen'));
     }
   };
 
@@ -686,15 +691,13 @@ export default function DesktopViewer({ username }: { username: string }) {
     setLatches({ ...latchRef.current, [m]: !latchRef.current[m] });
   };
   const pressSpecial = (k: SpecialKey) => {
-    if (k.confirm && !window.confirm(k.confirm)) return;
+    if (k.confirm && !window.confirm(tx(k.confirm))) return;
     sendKeys(k.keys);
   };
   const lockPc = () => {
     if (!canInput()) return;
     if (
-      window.confirm(
-        'Kunci PC sekarang (Win+L)?\n\nSetelah terkunci, layar login tidak bisa ditampilkan atau dibuka dari sini — Anda perlu membukanya langsung di PC atau lewat aplikasi RDP.',
-      )
+      window.confirm(t('remote.confirm.lock'))
     ) {
       send({ t: 'lock' });
     }
@@ -707,16 +710,16 @@ export default function DesktopViewer({ username }: { username: string }) {
       const a = document.createElement('a');
       const d = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
-      a.download = `layar-pc-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+      a.download = `pc-screen-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
       a.href = URL.createObjectURL(blob);
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      showToast('Tangkapan layar diunduh');
+      showToast(t('remote.toast.shot_saved'));
     }, 'image/png');
   };
   const openKeyboard = () => {
     if (viewOnlyRef.current) {
-      showToast('Mode lihat saja — keyboard dinonaktifkan');
+      showToast(t('remote.toast.kbd_disabled'));
       return;
     }
     if (isTouch) {
@@ -731,7 +734,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       el.focus({ preventScroll: true });
     } else {
       stageRef.current?.focus({ preventScroll: true });
-      showToast('Keyboard aktif — ketik langsung. Ctrl+Alt+Shift untuk melepas.');
+      showToast(t('remote.toast.kbd_on'));
     }
   };
   const getPcClipboard = () => {
@@ -740,25 +743,25 @@ export default function DesktopViewer({ username }: { username: string }) {
   };
   const pasteFromDevice = async () => {
     try {
-      const t = await navigator.clipboard.readText();
-      setClipInput(t);
-      if (!t) showToast('Clipboard perangkat kosong');
+      const txt = await navigator.clipboard.readText();
+      setClipInput(txt);
+      if (!txt) showToast(t('remote.toast.dev_clip_empty'));
     } catch {
-      showToast('Izin clipboard ditolak — tempel manual ke kotak teks');
+      showToast(t('remote.toast.clip_denied'));
     }
   };
   const sendClipboard = (alsoPaste: boolean) => {
     if (!canInput()) {
-      showToast('Mode lihat saja — tidak bisa mengirim ke PC');
+      showToast(t('remote.toast.viewonly_nosend'));
       return;
     }
     if (!clipInput) {
-      showToast('Kotak teks masih kosong');
+      showToast(t('remote.toast.box_empty'));
       return;
     }
     send({ t: 'clipset', text: clipInput });
     if (alsoPaste) setTimeout(() => sendKeys([VK.CTRL, 0x56]), 200);
-    showToast(alsoPaste ? 'Dikirim & ditempel di PC' : 'Dikirim ke clipboard PC');
+    showToast(alsoPaste ? t('remote.toast.sent_pasted') : t('remote.toast.sent'));
   };
 
   // ---------------------------------------------------------------- effects
@@ -1317,13 +1320,13 @@ export default function DesktopViewer({ username }: { username: string }) {
   const statusLabel =
     status === 'connected'
       ? blocked
-        ? 'Tersambung — layar terkunci'
-        : 'Tersambung'
+        ? t('remote.status.connected_locked')
+        : t('remote.status.connected')
       : status === 'reconnecting'
-        ? 'Menyambung ulang…'
+        ? t('remote.status.reconnecting')
         : status === 'connecting'
-          ? 'Menyambungkan…'
-          : 'Tidak tersambung';
+          ? t('remote.status.connecting')
+          : t('remote.status.disconnected');
 
   return (
     <div
@@ -1335,8 +1338,8 @@ export default function DesktopViewer({ username }: { username: string }) {
         ref={stageRef}
         tabIndex={0}
         role="application"
-        aria-roledescription="layar jarak jauh"
-        aria-label={`Layar PC jarak jauh. ${statusLabel}. Saat fokus, semua tombol keyboard dikirim ke PC; tekan Ctrl+Alt+Shift untuk melepas.`}
+        aria-roledescription={t('remote.roledesc')}
+        aria-label={t('remote.stage_aria', { status: statusLabel })}
         className="relative flex-1 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600"
         style={{ touchAction: 'none', cursor: connected && !viewOnly ? 'crosshair' : 'default' }}
       >
@@ -1355,9 +1358,9 @@ export default function DesktopViewer({ username }: { username: string }) {
                 <Icon name="monitor" className="h-8 w-8" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight">Remote Desktop</h1>
+                <h1 className="text-2xl font-bold tracking-tight">{t('remote.title')}</h1>
                 <p className="mt-1 text-sm text-neutral-400">
-                  Lihat dan kendalikan layar PC ini langsung dari browser — di laptop maupun HP.
+                  {t('remote.intro')}
                 </p>
               </div>
               {status === 'failed' && message && (
@@ -1367,10 +1370,10 @@ export default function DesktopViewer({ username }: { username: string }) {
               )}
               <button type="button" onClick={connect} className="btn-primary w-full max-w-xs text-base">
                 <Icon name="power" />
-                {status === 'failed' ? 'Coba sambungkan lagi' : 'Mulai Remote Desktop'}
+                {status === 'failed' ? t('remote.retry') : t('remote.start')}
               </button>
               <fieldset className="w-full">
-                <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Kualitas gambar</legend>
+                <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.quality')}</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {PRESETS.map((p) => (
                     <button
@@ -1378,14 +1381,14 @@ export default function DesktopViewer({ username }: { username: string }) {
                       type="button"
                       aria-pressed={preset === p.id}
                       onClick={() => setPreset(p.id)}
-                      title={p.desc}
+                      title={t(p.desc)}
                       className={`min-h-11 rounded-xl border px-2 text-sm font-semibold transition-colors ${
                         preset === p.id
                           ? 'border-brand-600 bg-brand-600 text-white'
                           : 'border-ink-600 text-neutral-300 hover:border-brand-600'
                       }`}
                     >
-                      {p.label}
+                      {t(p.label)}
                     </button>
                   ))}
                 </div>
@@ -1397,15 +1400,15 @@ export default function DesktopViewer({ username }: { username: string }) {
                   onChange={(e) => setStartViewOnly(e.target.checked)}
                   className="h-5 w-5 accent-brand-600"
                 />
-                Mulai dalam mode lihat saja (tanpa kontrol)
+                {t('remote.start_viewonly')}
               </label>
               <ul className="space-y-1 text-left text-xs text-neutral-500">
-                <li>• Orang di depan PC akan melihat tanda merah &ldquo;Remote session aktif — {username}&rdquo;.</li>
-                <li>• Ctrl+Alt+Del tidak bisa dikirim; gunakan Task Manager (Ctrl+Shift+Esc) di menu Tombol.</li>
-                <li>• Di HP: mode Touchpad — geser untuk menggerakkan kursor, ketuk untuk klik.</li>
+                <li>{t('remote.tip1', { username })}</li>
+                <li>{t('remote.tip2')}</li>
+                <li>{t('remote.tip3')}</li>
               </ul>
               <a href="#rdp" className="text-sm font-semibold text-brand-400 hover:text-brand-300">
-                Akses via aplikasi Remote Desktop (RDP) ↓
+                {t('remote.rdp_link')}
               </a>
             </div>
           </div>
@@ -1417,11 +1420,11 @@ export default function DesktopViewer({ username }: { username: string }) {
             <div className="flex flex-col items-center gap-3 rounded-2xl bg-ink-900/90 px-6 py-5 text-center">
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" aria-hidden="true" />
               <p className="text-sm font-semibold">
-                {status === 'reconnecting' ? `Koneksi terputus — menyambung ulang (percobaan ${attempt})…` : 'Menyambungkan ke PC…'}
+                {status === 'reconnecting' ? t('remote.reconnecting_n', { n: attempt }) : t('remote.connecting_pc')}
               </p>
               {message && status === 'reconnecting' && <p className="text-xs text-neutral-400">{message}</p>}
               <button type="button" onClick={disconnect} className="btn-sm btn-ghost text-neutral-300 hover:bg-white/10 hover:text-white">
-                Batal
+                {t('remote.cancel')}
               </button>
             </div>
           </div>
@@ -1431,8 +1434,7 @@ export default function DesktopViewer({ username }: { username: string }) {
         {connected && blocked && (
           <div className="pointer-events-none absolute inset-x-0 top-1/3 flex justify-center px-4">
             <p role="status" className="max-w-md rounded-2xl bg-ink-900/95 px-5 py-4 text-center text-sm text-amber-200 shadow-xl">
-              Layar PC sedang terkunci atau menampilkan prompt UAC — tidak bisa ditampilkan/dikendalikan dari sini. Buka kunci
-              langsung di PC atau lewat aplikasi RDP.
+              {t('remote.locked_notice')}
             </p>
           </div>
         )}
@@ -1441,7 +1443,7 @@ export default function DesktopViewer({ username }: { username: string }) {
       {/* Hidden input that opens the phone keyboard */}
       <textarea
         ref={kbdRef}
-        aria-label="Ketik untuk mengirim teks ke PC"
+        aria-label={t('remote.kbd_aria')}
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
@@ -1470,28 +1472,28 @@ export default function DesktopViewer({ username }: { username: string }) {
             <div
               ref={toolbarRef}
               role="toolbar"
-              aria-label="Kontrol remote desktop"
+              aria-label={t('remote.toolbar_aria')}
               className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-white/10 bg-ink-900/90 p-1 shadow-2xl backdrop-blur"
             >
               <div className="flex shrink-0 items-center gap-2 px-2" title={statusLabel}>
                 <span className={`h-2.5 w-2.5 rounded-full ${statusDot}`} aria-hidden="true" />
                 <span className="sr-only">{statusLabel}</span>
                 {showStats && connected && (
-                  <span className="hidden font-mono text-[11px] leading-tight text-neutral-400 sm:block" aria-label="Statistik koneksi">
+                  <span className="hidden font-mono text-[11px] leading-tight text-neutral-400 sm:block" aria-label={t('remote.stats_aria')}>
                     {stats.fps} fps · {stats.kbps >= 1000 ? `${(stats.kbps / 1000).toFixed(1)} Mbps` : `${stats.kbps} kbps`} · {stats.rtt} ms
                   </span>
                 )}
                 {connected && elevMode !== null && (
                   <span
                     className={elevMode ? 'badge-amber' : 'badge-gray'}
-                    title={elevMode ? 'Helper berjalan sebagai administrator: jendela admin juga bisa dikendalikan' : 'Helper non-admin: jendela Administrator tidak bisa dikendalikan'}
+                    title={elevMode ? t('remote.elev_title') : t('remote.std_title')}
                   >
-                    {elevMode ? 'Mode admin' : 'Mode standar'}
+                    {elevMode ? t('remote.mode_admin') : t('remote.mode_std')}
                   </span>
                 )}
-                {viewOnly && <span className="badge-red">Lihat saja</span>}
+                {viewOnly && <span className="badge-red">{t('remote.viewonly_badge')}</span>}
                 {anyLatch && (
-                  <span className="badge-dark border border-brand-600" aria-label="Modifier aktif">
+                  <span className="badge-dark border border-brand-600" aria-label={t('remote.modifier_active')}>
                     {(['ctrl', 'alt', 'shift', 'win'] as Modifier[])
                       .filter((m) => latches[m])
                       .map((m) => m[0].toUpperCase() + m.slice(1))
@@ -1499,25 +1501,25 @@ export default function DesktopViewer({ username }: { username: string }) {
                   </span>
                 )}
               </div>
-              <ToolButton icon="keyboard" label={kbdOpen ? 'Tutup keyboard' : 'Keyboard'} onClick={openKeyboard} active={kbdOpen} />
-              <ToolButton icon="keys" label="Tombol khusus" onClick={() => setSheet(sheet === 'keys' ? null : 'keys')} active={sheet === 'keys'} />
-              <ToolButton icon="clipboard" label="Clipboard" onClick={() => setSheet(sheet === 'clip' ? null : 'clip')} active={sheet === 'clip'} />
-              <ToolButton icon="settings" label="Pengaturan" onClick={() => setSheet(sheet === 'settings' ? null : 'settings')} active={sheet === 'settings'} />
+              <ToolButton icon="keyboard" label={kbdOpen ? t('remote.tb.kbd_close') : t('remote.tb.kbd')} onClick={openKeyboard} active={kbdOpen} />
+              <ToolButton icon="keys" label={t('remote.tb.keys')} onClick={() => setSheet(sheet === 'keys' ? null : 'keys')} active={sheet === 'keys'} />
+              <ToolButton icon="clipboard" label={t('remote.tb.clipboard')} onClick={() => setSheet(sheet === 'clip' ? null : 'clip')} active={sheet === 'clip'} />
+              <ToolButton icon="settings" label={t('remote.tb.settings')} onClick={() => setSheet(sheet === 'settings' ? null : 'settings')} active={sheet === 'settings'} />
               {canFullscreen && (
                 <ToolButton
                   icon={isFullscreen ? 'shrink' : 'expand'}
-                  label={isFullscreen ? 'Keluar layar penuh' : 'Layar penuh'}
+                  label={isFullscreen ? t('remote.tb.fs_exit') : t('remote.tb.fs')}
                   onClick={() => void toggleFullscreen()}
                 />
               )}
-              <ToolButton icon="power" label="Putuskan" onClick={disconnect} danger />
-              <ToolButton icon="chevronUp" label="Sembunyikan toolbar" onClick={() => setToolbarOpen(false)} />
+              <ToolButton icon="power" label={t('remote.tb.disconnect')} onClick={disconnect} danger />
+              <ToolButton icon="chevronUp" label={t('remote.tb.hide')} onClick={() => setToolbarOpen(false)} />
             </div>
           ) : (
             <button
               type="button"
               onClick={() => setToolbarOpen(true)}
-              aria-label={`Tampilkan toolbar (${statusLabel})`}
+              aria-label={t('remote.tb.show', { status: statusLabel })}
               className="pointer-events-auto inline-flex h-9 items-center gap-2 rounded-b-xl rounded-t-md border border-white/10 bg-ink-900/80 px-3 text-neutral-200 shadow-lg backdrop-blur"
             >
               <span className={`h-2 w-2 rounded-full ${statusDot}`} aria-hidden="true" />
@@ -1529,10 +1531,10 @@ export default function DesktopViewer({ username }: { username: string }) {
 
       {/* Sheets */}
       {live && sheet === 'keys' && (
-        <SheetPanel title="Tombol khusus" onClose={() => setSheet(null)}>
+        <SheetPanel title={t('remote.keys.title')} onClose={() => setSheet(null)}>
           <div className="mb-4">
             <p className="mb-2 text-xs text-neutral-400">
-              Tahan modifier: ketuk sekali, lalu tekan tombol/huruf berikutnya (sekali pakai).
+              {t('remote.keys.latch_hint')}
             </p>
             <div className="grid grid-cols-4 gap-2">
               {(['ctrl', 'alt', 'shift', 'win'] as Modifier[]).map((m) => (
@@ -1551,14 +1553,14 @@ export default function DesktopViewer({ username }: { username: string }) {
             </div>
           </div>
           {SPECIAL_GROUPS.map((g) => (
-            <div key={g.title} className="mb-4">
-              <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{g.title}</h3>
+            <div key={tx(g.title)} className="mb-4">
+              <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{tx(g.title)}</h3>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                 {g.items.map((k) => (
                   <button
                     key={k.label}
                     type="button"
-                    aria-label={k.aria}
+                    aria-label={tx(k.aria)}
                     onClick={() => pressSpecial(k)}
                     className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 px-1 text-sm font-semibold text-neutral-100 hover:border-brand-600 active:bg-brand-700"
                   >
@@ -1570,25 +1572,25 @@ export default function DesktopViewer({ username }: { username: string }) {
           ))}
           <button type="button" onClick={lockPc} className="btn-danger w-full">
             <Icon name="lock" />
-            Kunci PC (Win+L)
+            {t('remote.keys.lock_pc')}
           </button>
-          <p className="mt-2 text-xs text-neutral-500">Ctrl+Alt+Del tidak bisa dikirim dari browser — gunakan Task Mgr.</p>
+          <p className="mt-2 text-xs text-neutral-500">{t('remote.keys.cad')}</p>
         </SheetPanel>
       )}
 
       {live && sheet === 'clip' && (
-        <SheetPanel title="Clipboard" onClose={() => setSheet(null)}>
+        <SheetPanel title={t('remote.clip.title')} onClose={() => setSheet(null)}>
           <section className="mb-5">
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Dari PC ke perangkat ini</h3>
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.clip.from_pc')}</h3>
             <button type="button" onClick={getPcClipboard} className="btn-dark w-full border border-ink-600">
               <Icon name="download" />
-              Salin clipboard PC
+              {t('remote.clip.copy_pc')}
             </button>
             {clipFromPc !== null && (
               <textarea
                 readOnly
                 value={clipFromPc}
-                aria-label="Isi clipboard PC"
+                aria-label={t('remote.clip.pc_content')}
                 onFocus={(e) => e.currentTarget.select()}
                 rows={3}
                 className="mt-2 w-full rounded-xl border border-ink-600 bg-ink-950 p-2 font-mono text-xs text-neutral-200"
@@ -1596,24 +1598,24 @@ export default function DesktopViewer({ username }: { username: string }) {
             )}
           </section>
           <section>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Dari perangkat ini ke PC</h3>
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.clip.to_pc')}</h3>
             <textarea
               value={clipInput}
               onChange={(e) => setClipInput(e.target.value)}
-              placeholder="Tempel atau ketik teks di sini…"
-              aria-label="Teks untuk dikirim ke clipboard PC"
+              placeholder={t('remote.clip.placeholder')}
+              aria-label={t('remote.clip.to_pc_aria')}
               rows={3}
               className="w-full rounded-xl border border-ink-600 bg-ink-950 p-2 text-base text-white placeholder:text-neutral-500 sm:text-sm"
             />
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button type="button" onClick={() => void pasteFromDevice()} className="btn-sm btn-ghost border border-ink-600 text-neutral-200 hover:bg-white/10 hover:text-white">
-                Ambil clipboard HP
+                {t('remote.clip.get_phone')}
               </button>
               <button type="button" onClick={() => sendClipboard(false)} className="btn-sm btn-dark border border-ink-600">
-                Kirim ke PC
+                {t('remote.clip.send')}
               </button>
               <button type="button" onClick={() => sendClipboard(true)} className="btn-sm btn-primary">
-                Kirim & tempel
+                {t('remote.clip.send_paste')}
               </button>
             </div>
           </section>
@@ -1621,9 +1623,9 @@ export default function DesktopViewer({ username }: { username: string }) {
       )}
 
       {live && sheet === 'settings' && (
-        <SheetPanel title="Pengaturan" onClose={() => setSheet(null)}>
+        <SheetPanel title={t('remote.set.title')} onClose={() => setSheet(null)}>
           <fieldset className="mb-5">
-            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Kualitas gambar</legend>
+            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.quality')}</legend>
             <div className="grid grid-cols-2 gap-2">
               {PRESETS.map((p) => (
                 <button
@@ -1635,20 +1637,20 @@ export default function DesktopViewer({ username }: { username: string }) {
                     preset === p.id ? 'border-brand-500 bg-brand-600/20' : 'border-ink-600 bg-ink-800 hover:border-brand-600'
                   }`}
                 >
-                  <span className="block text-sm font-semibold">{p.label}</span>
-                  <span className="block text-xs text-neutral-400">{p.desc}</span>
+                  <span className="block text-sm font-semibold">{t(p.label)}</span>
+                  <span className="block text-xs text-neutral-400">{t(p.desc)}</span>
                 </button>
               ))}
             </div>
           </fieldset>
 
           <fieldset className="mb-5">
-            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Mode sentuh</legend>
+            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.set.touch_mode')}</legend>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
-                  ['touchpad', 'Touchpad', 'trackpad'],
-                  ['direct', 'Sentuh langsung', 'touch'],
+                  ['touchpad', t('remote.set.touchpad'), 'trackpad'],
+                  ['direct', t('remote.set.direct'), 'touch'],
                 ] as const
               ).map(([id, label, icon]) => (
                 <button
@@ -1667,13 +1669,13 @@ export default function DesktopViewer({ username }: { username: string }) {
             </div>
             <p className="mt-2 text-xs leading-relaxed text-neutral-400">
               {inputMode === 'touchpad'
-                ? 'Geser 1 jari = gerak kursor · ketuk = klik · ketuk 2 jari = klik kanan · geser 2 jari = scroll · tahan lalu geser = drag · cubit = zoom.'
-                : 'Ketuk = klik di titik itu · tahan = klik kanan · geser = drag · cubit = zoom · geser 2 jari = scroll (geser tampilan saat di-zoom).'}
+                ? t('remote.set.touchpad_help')
+                : t('remote.set.direct_help')}
             </p>
           </fieldset>
 
           <fieldset className="mb-5">
-            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">Tampilan</legend>
+            <legend className="mb-2 text-xs font-semibold tracking-wide text-neutral-400 uppercase">{t('remote.set.view')}</legend>
             <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
@@ -1681,22 +1683,22 @@ export default function DesktopViewer({ username }: { username: string }) {
                 onClick={fitView}
                 className={`min-h-11 rounded-xl border text-sm font-semibold ${zoomFit ? 'border-brand-500 bg-brand-600 text-white' : 'border-ink-600 bg-ink-800'}`}
               >
-                Pas layar
+                {t('remote.set.fit')}
               </button>
               <button type="button" onClick={() => zoomCenter('actual')} className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 text-sm font-semibold">
                 1:1
               </button>
-              <button type="button" aria-label="Perkecil" onClick={() => zoomCenter(1 / 1.25)} className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 text-lg font-semibold">
+              <button type="button" aria-label={t('remote.set.zoom_out')} onClick={() => zoomCenter(1 / 1.25)} className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 text-lg font-semibold">
                 −
               </button>
-              <button type="button" aria-label="Perbesar" onClick={() => zoomCenter(1.25)} className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 text-lg font-semibold">
+              <button type="button" aria-label={t('remote.set.zoom_in')} onClick={() => zoomCenter(1.25)} className="min-h-11 rounded-xl border border-ink-600 bg-ink-800 text-lg font-semibold">
                 +
               </button>
             </div>
             {info && info.monitors.length > 1 && (
               <div className="mt-3">
                 <label htmlFor="desk-monitor" className="mb-1 block text-xs text-neutral-400">
-                  Monitor
+                  {t('remote.set.monitor')}
                 </label>
                 <select
                   id="desk-monitor"
@@ -1706,8 +1708,8 @@ export default function DesktopViewer({ username }: { username: string }) {
                 >
                   {info.monitors.map((m, i) => (
                     <option key={i} value={i}>
-                      Monitor {i + 1} — {m.w}×{m.h}
-                      {m.primary ? ' (utama)' : ''}
+                      {t('remote.set.monitor_n', { n: i + 1, w: m.w, h: m.h })}
+                      {m.primary ? t('remote.set.primary') : ''}
                     </option>
                   ))}
                 </select>
@@ -1715,7 +1717,7 @@ export default function DesktopViewer({ username }: { username: string }) {
             )}
             {info && (
               <p className="mt-2 text-xs text-neutral-500">
-                Layar PC {info.w}×{info.h} · dikirim {info.sw}×{info.sh} ({info.scale}%)
+                {t('remote.set.screen_info', { w: info.w, h: info.h, sw: info.sw, sh: info.sh, scale: info.scale })}
               </p>
             )}
           </fieldset>
@@ -1730,7 +1732,7 @@ export default function DesktopViewer({ username }: { username: string }) {
             >
               <span className="flex items-center gap-2">
                 <Icon name={viewOnly ? 'eyeOff' : 'eye'} />
-                Mode lihat saja
+                {t('remote.set.viewonly')}
               </span>
               <span className={`h-6 w-11 rounded-full p-0.5 transition-colors ${viewOnly ? 'bg-brand-600' : 'bg-ink-600'}`} aria-hidden="true">
                 <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${viewOnly ? 'translate-x-5' : ''}`} />
@@ -1743,7 +1745,7 @@ export default function DesktopViewer({ username }: { username: string }) {
               onClick={() => setShowStats(!showStats)}
               className="flex min-h-11 w-full items-center justify-between rounded-xl border border-ink-600 bg-ink-800 px-3 text-sm font-semibold"
             >
-              <span>Tampilkan statistik</span>
+              <span>{t('remote.set.show_stats')}</span>
               <span className={`h-6 w-11 rounded-full p-0.5 transition-colors ${showStats ? 'bg-brand-600' : 'bg-ink-600'}`} aria-hidden="true">
                 <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${showStats ? 'translate-x-5' : ''}`} />
               </span>
@@ -1752,18 +1754,18 @@ export default function DesktopViewer({ username }: { username: string }) {
 
           {connected && (
             <p className="mb-4 font-mono text-xs text-neutral-400">
-              {stats.fps} fps · {stats.kbps} kbps · latensi {stats.rtt} ms
+              {t('remote.set.latency', { fps: stats.fps, kbps: stats.kbps, rtt: stats.rtt })}
             </p>
           )}
 
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={screenshot} className="btn-sm btn-dark border border-ink-600">
               <Icon name="camera" className="h-4 w-4" />
-              Tangkapan layar
+              {t('remote.set.screenshot')}
             </button>
             <button type="button" onClick={() => send({ t: 'refresh' })} className="btn-sm btn-dark border border-ink-600">
               <Icon name="refresh" className="h-4 w-4" />
-              Segarkan layar
+              {t('remote.set.refresh')}
             </button>
           </div>
         </SheetPanel>
@@ -1772,11 +1774,11 @@ export default function DesktopViewer({ username }: { username: string }) {
       {/* Portrait hint */}
       {connected && isTouch && portrait && !portraitDismissed && !sheet && (
         <div className="absolute inset-x-3 bottom-3 z-10 flex items-center gap-3 rounded-2xl bg-ink-900/95 px-4 py-3 text-sm shadow-xl">
-          <span className="flex-1">Putar HP ke landscape untuk layar lebih besar.</span>
+          <span className="flex-1">{t('remote.portrait_hint')}</span>
           <button
             type="button"
             onClick={() => setPortraitDismissed(true)}
-            aria-label="Tutup saran"
+            aria-label={t('remote.close_hint')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-neutral-300 hover:bg-white/10"
           >
             <Icon name="close" className="h-4 w-4" />

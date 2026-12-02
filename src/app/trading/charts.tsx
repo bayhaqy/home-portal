@@ -1,4 +1,5 @@
 import type { EquitySeries } from "@/lib/trading";
+import type { TFn } from "@/lib/i18n/core";
 
 function fmtUsd(v: number): string {
   return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -8,9 +9,9 @@ function fmtNum(v: number, digits: number): string {
   return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-export function EquityChart({ series }: { series: EquitySeries | null }) {
+export function EquityChart({ series, t }: { series: EquitySeries | null; t: TFn }) {
   if (!series || series.points.length === 0) {
-    return <p className="mt-4 text-sm text-neutral-500">Belum ada data ekuitas - trade ledger masih kosong.</p>;
+    return <p className="mt-4 text-sm text-neutral-500">{t('trading.chart.empty_ledger')}</p>;
   }
   const pts = series.points;
   const W = 640;
@@ -49,7 +50,7 @@ export function EquityChart({ series }: { series: EquitySeries | null }) {
         </span>
         <span className="text-neutral-500">{series.periodLabel}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={`Grafik ekuitas ${series.periodLabel}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 w-full" role="img" aria-label={t('trading.chart.aria_equity', { period: series.periodLabel })}>
         {[min, mid, max].map((v) => (
           <g key={v}>
             <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="#e5e5e5" strokeWidth="1" />
@@ -65,17 +66,17 @@ export function EquityChart({ series }: { series: EquitySeries | null }) {
         <text x={x(pts.length - 1)} y={H - 8} textAnchor="middle" fontSize="11" fill="#737373">{shortDate(last.date)}</text>
       </svg>
       <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-xs text-neutral-500">
-        <span>Terendah: <strong className="text-neutral-700">{fmtUsd(Math.min(...values))}</strong></span>
-        <span>Tertinggi: <strong className="text-neutral-700">{fmtUsd(Math.max(...values))}</strong></span>
-        <span>{pts.length} titik harian - {series.tradeCount} trade tercatat</span>
+        <span>{t('trading.chart.lowest')} <strong className="text-neutral-700">{fmtUsd(Math.min(...values))}</strong></span>
+        <span>{t('trading.chart.highest')} <strong className="text-neutral-700">{fmtUsd(Math.max(...values))}</strong></span>
+        <span>{t('trading.chart.points', { points: pts.length, trades: series.tradeCount })}</span>
       </div>
     </div>
   );
 }
 
-export function FearGreedGauge({ value }: { value: number | null }) {
+export function FearGreedGauge({ value, t }: { value: number | null; t: TFn }) {
   if (value === null) {
-    return <p className="mt-4 text-sm text-neutral-500">Data Fear and Greed tidak tersedia.</p>;
+    return <p className="mt-4 text-sm text-neutral-500">{t('trading.chart.fg_none')}</p>;
   }
   const v = Math.max(0, Math.min(100, value));
   const cx = 110;
@@ -85,12 +86,12 @@ export function FearGreedGauge({ value }: { value: number | null }) {
   const px = (val: number, rad: number) => cx + rad * Math.cos(ang(val));
   const py = (val: number, rad: number) => cy - rad * Math.sin(ang(val));
   const arc = (from: number, to: number, rad: number) => `M${px(from, rad).toFixed(1)},${py(from, rad).toFixed(1)} A${rad},${rad} 0 0 1 ${px(to, rad).toFixed(1)},${py(to, rad).toFixed(1)}`;
-  const label = v < 25 ? "Ketakutan Ekstrem" : v < 45 ? "Takut" : v < 55 ? "Netral" : v < 75 ? "Serakah" : "Sangat Serakah";
+  const label = v < 25 ? t('trading.fg.extreme_fear') : v < 45 ? t('trading.fg.fear') : v < 55 ? t('trading.fg.neutral') : v < 75 ? t('trading.fg.greed') : t('trading.fg.extreme_greed');
   const color = v < 25 ? "#b91c1c" : v < 45 ? "#ea580c" : v < 55 ? "#ca8a04" : v < 75 ? "#65a30d" : "#047857";
   const segs: Array<[number, number, string]> = [[0, 25, "#dc2626"], [25, 45, "#ea580c"], [45, 55, "#eab308"], [55, 75, "#84cc16"], [75, 100, "#059669"]];
   return (
     <div className="mt-2 flex flex-col items-center">
-      <svg viewBox="0 0 220 140" className="w-full max-w-[260px]" role="img" aria-label={`Fear and Greed ${v}`}>
+      <svg viewBox="0 0 220 140" className="w-full max-w-[260px]" role="img" aria-label={t('trading.chart.fg_aria', { value: v })}>
         {segs.map(([from, to, col]) => (
           <path key={from} d={arc(from, to, r)} fill="none" stroke={col} strokeWidth="16" />
         ))}
@@ -101,12 +102,12 @@ export function FearGreedGauge({ value }: { value: number | null }) {
         <text x={cx} y={cy + 34} textAnchor="middle" fontSize="24" fontWeight="700" fill="#171717">{v}</text>
       </svg>
       <p className="text-lg font-bold" style={{ color }}>{label}</p>
-      <p className="text-xs text-neutral-500">0 = Ketakutan Ekstrem - 100 = Sangat Serakah</p>
+      <p className="text-xs text-neutral-500">{t('trading.chart.fg_scale')}</p>
     </div>
   );
 }
 
-export function PriceLadder({ entry, stopLoss, takeProfit1, takeProfit2, live, qty }: { entry: number; stopLoss: number; takeProfit1: number; takeProfit2: number; live: number | null; qty: number | null }) {
+export function PriceLadder({ entry, stopLoss, takeProfit1, takeProfit2, live, qty, t }: { entry: number; stopLoss: number; takeProfit1: number; takeProfit2: number; live: number | null; qty: number | null; t: TFn }) {
   const hi = Math.max(stopLoss, entry, takeProfit1, takeProfit2);
   const lo = Math.min(stopLoss, entry, takeProfit1, takeProfit2);
   const span = hi - lo || 1;
@@ -138,19 +139,19 @@ export function PriceLadder({ entry, stopLoss, takeProfit1, takeProfit2, live, q
         ))}
         {live !== null ? (
           <div className="absolute inset-x-0 flex items-center gap-2 px-3" style={{ top: `${pct(ref)}%`, transform: "translateY(-50%)" }}>
-            <span className="rounded bg-neutral-900 px-2 py-0.5 text-xs font-bold text-white">Harga live</span>
+            <span className="rounded bg-neutral-900 px-2 py-0.5 text-xs font-bold text-white">{t('trading.chart.live_price')}</span>
             <span className="h-px flex-1 border-t border-dashed border-neutral-900" />
             <span className="text-sm font-bold text-neutral-900">{fmtNum(ref, 2)}</span>
           </div>
         ) : null}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-        <span>Jarak ke TP1: <strong className="text-emerald-700">{dist(takeProfit1)}</strong></span>
-        <span>Jarak ke SL: <strong className="text-brand-700">{dist(stopLoss)}</strong></span>
+        <span>{t('trading.chart.dist_tp1')} <strong className="text-emerald-700">{dist(takeProfit1)}</strong></span>
+        <span>{t('trading.chart.dist_sl')} <strong className="text-brand-700">{dist(stopLoss)}</strong></span>
         {unreal !== null ? (
-          <span>P&amp;L belum terealisasi: <strong className={unreal >= 0 ? "text-emerald-700" : "text-brand-700"}>{unreal >= 0 ? "+" : ""}{fmtUsd(unreal)}</strong></span>
+          <span>{t('trading.chart.unrealized')} <strong className={unreal >= 0 ? "text-emerald-700" : "text-brand-700"}>{unreal >= 0 ? "+" : ""}{fmtUsd(unreal)}</strong></span>
         ) : (
-          <span>Harga live tidak tersedia di market snapshot - marker menunjukkan harga masuk.</span>
+          <span>{t('trading.chart.no_live')}</span>
         )}
       </div>
     </div>

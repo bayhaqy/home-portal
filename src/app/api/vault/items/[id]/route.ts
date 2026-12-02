@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { deleteItem, editItem, getItem, kindOf, listItems, validBwId } from '@/lib/bitwarden';
 import { getLink, resyncItem, revokeLink } from '@/lib/vault-hermes';
 import { auditName, bwErrorResponse, readJson, requireStepUp, requireWriteAuth, vaultAudit, vaultGuard } from '../../_shared';
@@ -19,19 +20,19 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   const g = vaultGuard(req, { mutating: true });
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validBwId(id)) return NextResponse.json({ error: 'ID tidak valid' }, { status: 400 });
-  const step = requireWriteAuth(g.user);
+  if (!validBwId(id)) return NextResponse.json({ error: reqT(req)('vault.err.bad_id') }, { status: 400 });
+  const step = requireWriteAuth(req, g.user);
   if (step) return step;
   const body = await readJson(req);
   delete body.type;
   try {
     const { folders } = await listItems();
-    const patch = parsePatch(body, folders, false);
+    const patch = parsePatch(body, folders, false, reqT(req));
     if (typeof patch === 'string') return NextResponse.json({ error: patch }, { status: 400 });
     const current = structuredClone(await getItem(id, true));
     const kind = kindOf(current.type);
     if (kind !== 'login' && (patch.username !== undefined || patch.password !== undefined || patch.totp !== undefined || patch.uris !== undefined)) {
-      return NextResponse.json({ error: 'Field login hanya untuk item login.' }, { status: 400 });
+      return NextResponse.json({ error: reqT(req)('vault.err.login_only') }, { status: 400 });
     }
     applyPatch(current, patch, kind);
     const updated = await editItem(id, current);
@@ -49,7 +50,7 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
     }
     return NextResponse.json({ ok: true, hermes });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }
 
@@ -58,8 +59,8 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
   const g = vaultGuard(req, { mutating: true });
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validBwId(id)) return NextResponse.json({ error: 'ID tidak valid' }, { status: 400 });
-  const step = requireStepUp(g.user);
+  if (!validBwId(id)) return NextResponse.json({ error: reqT(req)('vault.err.bad_id') }, { status: 400 });
+  const step = requireStepUp(req, g.user);
   if (step) return step;
   try {
     const it = await getItem(id);
@@ -77,6 +78,6 @@ export async function DELETE(req: NextRequest, { params }: Ctx) {
     }
     return NextResponse.json({ ok: true, hermesRevoked, hermesError });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }

@@ -10,7 +10,7 @@ export interface PasswordCheck {
   ok: boolean;
 }
 
-export function checkPassword(pw: string, username: string, t: TFn = makeT('en')): PasswordCheck[] {
+export function checkPassword(pw: string, username: string, t: TFn = makeT('id')): PasswordCheck[] {
   const u = username.trim().toLowerCase();
   const lower = pw.toLowerCase();
   return [
@@ -30,7 +30,7 @@ export function checkPassword(pw: string, username: string, t: TFn = makeT('en')
 }
 
 /** Returns a localized error message or null when the password is acceptable. */
-export function validatePassword(pw: string, username: string, t: TFn = makeT('en')): string | null {
+export function validatePassword(pw: string, username: string, t: TFn = makeT('id')): string | null {
   const failed = checkPassword(pw, username, t).find((c) => !c.ok);
   return failed ? t('pw.policy_fail', { label: failed.label }) : null;
 }

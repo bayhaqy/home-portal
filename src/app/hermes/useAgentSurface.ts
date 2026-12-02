@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BrowserState } from './BrowserPanel';
 import type { ScreenState } from './ScreenPanel';
 import { isScreenTool } from './lib';
+import { ht } from './i18n-helper';
 
 export type BrowserMode = 'cdp' | 'screen';
 export interface AgentUse {
@@ -61,16 +62,16 @@ export function useAgentSurface(opts: { steerActive: (text: string) => void; run
     if (name.startsWith('browser')) {
       if (browserAvailRef.current) {
         setModePick('cdp');
-        setAgentUse({ mode: 'cdp', label: 'browser' });
+        setAgentUse({ mode: 'cdp', label: ht('hermes.as.browser') });
       } else {
         setModePick('screen');
-        setScreenAgent('Browser Hermes tidak terdeteksi — menampilkan layar PC');
-        setAgentUse({ mode: 'screen', label: 'browser (di layar PC)' });
+        setScreenAgent(ht('hermes.as.no_browser'));
+        setAgentUse({ mode: 'screen', label: ht('hermes.as.browser_screen') });
       }
     } else if (isScreenTool(name)) {
       setModePick('screen');
-      setScreenAgent('Hermes sedang memakai layar PC');
-      setAgentUse({ mode: 'screen', label: 'layar PC' });
+      setScreenAgent(ht('hermes.as.using_screen'));
+      setAgentUse({ mode: 'screen', label: ht('hermes.as.screen') });
     }
   }, []);
 

@@ -309,7 +309,7 @@ export function maybePruneAudit(): void {
     if (Number(a.changes) + Number(r.changes) > 0) {
       logAudit({
         action: 'system.audit.pruned',
-        detail: `Retention ${RETENTION_DAYS} days: ${a.changes} logs, ${r.changes} remote sessions deleted`,
+        detail: `Retensi ${RETENTION_DAYS} hari: ${a.changes} log, ${r.changes} sesi remote dihapus`,
       });
     }
   } catch {

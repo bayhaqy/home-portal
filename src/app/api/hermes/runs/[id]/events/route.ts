@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesGuard, redactSecrets, validRunId } from '@/lib/hermes';
 import { hermesRuns, type RunSubscription } from '@/lib/hermes-runs';
 import type { RunEvent } from '@/lib/hermes-run-types';
@@ -19,12 +20,13 @@ const MAX_BUFFERED = 4 * 1024 * 1024;
  * the run manager's tailer keeps reading Hermes.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validRunId(id)) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!validRunId(id)) return NextResponse.json({ error: tr('hermes.api.bad_request') }, { status: 400 });
   const api = hermesRuns();
-  if (!api.getRun(id)) return NextResponse.json({ error: 'Run tidak ditemukan' }, { status: 404 });
+  if (!api.getRun(id)) return NextResponse.json({ error: tr('hermes.api.run_missing') }, { status: 404 });
   const raw = req.nextUrl.searchParams.get('after') ?? req.headers.get('last-event-id');
   const after = raw !== null && /^\d{1,12}$/.test(raw) ? Number(raw) : 0;
 

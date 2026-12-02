@@ -20,19 +20,20 @@ import type { WorkspaceStatus } from './workspace-api';
 import type { Item } from './lib';
 import type { RunView, SubAgent } from './run-state';
 import type { BrowserMode } from './useAgentSurface';
+import { ht } from './i18n-helper';
 
 export type RightTab = 'plan' | 'browser' | 'files' | 'vault' | 'info' | 'goals' | 'ideas' | 'gallery' | 'workspace' | 'schedule' | 'agent';
 export const RIGHT_TABS: { id: RightTab; label: string }[] = [
-  { id: 'plan', label: 'Rencana' },
+  { id: 'plan', get label() { return ht('hermes.rp.plan'); } },
   { id: 'browser', label: 'Browser' },
-  { id: 'files', label: 'Berkas' },
+  { id: 'files', get label() { return ht('hermes.rp.files'); } },
   { id: 'vault', label: 'Vault' },
   { id: 'info', label: 'Info' },
   { id: 'goals', label: 'Goals' },
-  { id: 'ideas', label: 'Ide' },
-  { id: 'schedule', label: 'Jadwal' },
-  { id: 'agent', label: 'Agen' },
-  { id: 'workspace', label: 'Pengaturan' },
+  { id: 'ideas', get label() { return ht('hermes.rp.ideas'); } },
+  { id: 'schedule', get label() { return ht('hermes.rp.schedule'); } },
+  { id: 'agent', get label() { return ht('hermes.rp.agent'); } },
+  { id: 'workspace', get label() { return ht('hermes.rp.settings'); } },
 ];
 /** Workspace tabs open as full-screen sheets on mobile. */
 export const WORKSPACE_TABS: RightTab[] = ['goals', 'ideas', 'schedule', 'agent', 'workspace'];
@@ -99,10 +100,10 @@ export default function RightPanel(p: RightPanelProps) {
   const controlling = p.browserState.controlling || p.screenState.controlling;
 
   return (
-    <aside className={p.className} aria-label="Panel Hermes">
+    <aside className={p.className} aria-label={ht('hermes.rp.panel')}>
       <div className="flex shrink-0 items-stretch gap-1 border-b border-line px-2 pt-1">
         <Tabs<RightTab>
-          label="Panel Hermes"
+          label={ht('hermes.rp.panel')}
           value={p.tab}
           onChange={p.onTab}
           className="min-w-0 flex-1"
@@ -120,7 +121,7 @@ export default function RightPanel(p: RightPanelProps) {
               ) : null,
           }))}
         />
-        <IconButton aria-label="Tutup panel" icon={<IconX />} onClick={p.onClose} className="lg:hidden" tooltip={false} />
+        <IconButton aria-label={ht('hermes.rp.close')} icon={<IconX />} onClick={p.onClose} className="lg:hidden" tooltip={false} />
       </div>
       <div className="relative min-h-0 flex-1">
         {p.tab === 'plan' && (
@@ -132,22 +133,22 @@ export default function RightPanel(p: RightPanelProps) {
         <div id="panel-browser" role="tabpanel" aria-labelledby="tab-browser" className={`absolute inset-0 flex flex-col ${p.tab === 'browser' ? '' : 'hidden'}`}>
           <div className="flex items-center gap-2 border-b border-line px-3 py-1.5">
             <SegmentedControl<BrowserMode>
-              label="Sumber tampilan"
+              label={ht('hermes.rp.source')}
               size="sm"
               value={p.browserMode}
               onChange={(m) => p.onPickMode(m)}
               options={[
-                { value: 'cdp', label: 'Browser Hermes', tone: p.browserState.available ? 'ok' : 'neutral' },
+                { value: 'cdp', label: ht('hermes.rp.hermes_browser'), tone: p.browserState.available ? 'ok' : 'neutral' },
                 {
                   value: 'screen',
-                  label: 'Layar PC',
+                  label: ht('hermes.rp.pc_screen'),
                   tone: p.screenState.status === 'connected' ? (p.screenState.controlling ? 'accent' : 'ok') : p.screenState.status === 'busy' || p.screenState.status === 'failed' ? 'warn' : 'neutral',
                 },
               ]}
             />
             {p.modePick && (
-              <button type="button" className="ml-auto text-xs text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => p.onPickMode(null)} title="Pilih otomatis berdasarkan ketersediaan browser Hermes">
-                Otomatis
+              <button type="button" className="ml-auto text-xs text-fg-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => p.onPickMode(null)} title={ht('hermes.rp.auto_tip')}>
+                {ht('hermes.rp.auto')}
               </button>
             )}
           </div>

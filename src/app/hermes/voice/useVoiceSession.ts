@@ -12,7 +12,8 @@ import { hermesAvailableNow, hermesEngineAvailability } from './hermes-engines';
 import { initialState, levelBargeActive, recognizerShouldRun, reduce, sendModeFor, type VoiceEvent, type VoiceState } from './machine';
 import type { VoiceSettings } from './settings';
 import { SentenceChunker, cleanForSpeech, remainderToSpeak, wantsLook } from './text';
-import { fillerPhrase, toolHint } from './tool-hint';
+import { fillerT, toolHintT } from './voice-i18n';
+import { ht } from '../i18n-helper';
 import { Endpointer, bargeThreshold, isRealSpeech, rmsFromBytes, silenceTimeoutFor } from './vad';
 
 export interface VoiceCaptions {
@@ -60,18 +61,18 @@ interface Opts {
 const EMPTY: VoiceCaptions = { user: '', userInterim: false, assistant: '' };
 
 const MIC_ERR: Record<string, string> = {
-  NotAllowedError: 'Izin mikrofon ditolak. Klik ikon gembok di address bar, izinkan Mikrofon untuk situs ini, lalu tekan "Coba lagi".',
-  SecurityError: 'Izin mikrofon ditolak. Klik ikon gembok di address bar, izinkan Mikrofon untuk situs ini, lalu tekan "Coba lagi".',
-  NotFoundError: 'Mikrofon tidak ditemukan. Sambungkan mikrofon atau headset, lalu tekan "Coba lagi".',
-  NotReadableError: 'Mikrofon sedang dipakai aplikasi lain. Tutup aplikasi itu lalu tekan "Coba lagi".',
+  get NotAllowedError() { return ht('hermes.vo.s.mic_denied'); },
+  get SecurityError() { return ht('hermes.vo.s.mic_denied'); },
+  get NotFoundError() { return ht('hermes.vo.s.mic_none'); },
+  get NotReadableError() { return ht('hermes.vo.s.mic_busy'); },
 };
 
 const STT_ERR: Record<SttError, string> = {
-  denied: 'Pengenalan suara diblokir. Izinkan Mikrofon untuk situs ini di pengaturan browser, lalu tekan "Coba lagi". Anda tetap bisa mengetik.',
-  'no-mic': 'Mikrofon tidak ditemukan atau tidak bisa dibaca. Periksa mikrofon lalu tekan "Coba lagi".',
-  network: 'Layanan pengenalan suara browser tidak terjangkau (butuh internet). Anda tetap bisa mengetik.',
-  unsupported: 'Bahasa ini tidak didukung pengenal suara browser. Pilih bahasa lain di Pengaturan.',
-  other: 'Pengenalan suara bermasalah. Tekan "Coba lagi".',
+  get denied() { return ht('hermes.vo.s.stt_denied'); },
+  get 'no-mic'() { return ht('hermes.vo.s.stt_nomic'); },
+  get network() { return ht('hermes.vo.s.stt_net'); },
+  get unsupported() { return ht('hermes.vo.s.stt_unsup'); },
+  get other() { return ht('hermes.vo.s.stt_other'); },
 };
 
 export function useVoiceSession(o: Opts): VoiceSession {
@@ -224,7 +225,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
       fillerTimer.current = null;
       const s = st.current;
       if (disposed.current || !s.runActive || realSpoke.current || suppress.current) return;
-      if (optsRef.current.settings.speakTools && !s.muted) speak(fillerPhrase(hintRef.current, fillerN.current), false);
+      if (optsRef.current.settings.speakTools && !s.muted) speak(fillerT(hintRef.current, fillerN.current), false);
       fillerN.current++;
       if (fillerN.current < 3) armFiller(18000);
     }, delay);
@@ -235,7 +236,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
     const { sessionId, settings, grabFrame, cameraOn } = optsRef.current;
     setCaptions({ user: text, userInterim: false, assistant: '' });
     if (!sessionId) {
-      flash('Belum ada sesi chat yang aktif.');
+      flash(ht('hermes.vo.l.no_session'));
       return;
     }
     // answer to a spoken clarification question
@@ -248,9 +249,9 @@ export function useVoiceSession(o: Opts): VoiceSession {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ answer: text, requestId: pc.requestId }),
         });
-        if (!r.ok) flash('Jawaban tidak terkirim. Jawab lewat chat.');
+        if (!r.ok) flash(ht('hermes.vo.s.ans_fail'));
       } catch {
-        flash('Jawaban tidak terkirim. Jawab lewat chat.');
+        flash(ht('hermes.vo.s.ans_fail'));
       }
       dispatch({ type: 'UTTERANCE_SENT' });
       return;
@@ -264,7 +265,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
     let frame: string | null = null;
     if (cameraOn && mode !== 'steer' && (settings.frameMode === 'every' || wantsLook(text))) {
       frame = await grabFrame();
-      if (!frame) flash('Gambar kamera tidak bisa diambil untuk ucapan ini.');
+      if (!frame) flash(ht('hermes.vo.l.no_frame'));
     }
     if (disposed.current) return;
 
@@ -276,7 +277,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
       });
       const d = (await res.json().catch(() => ({}))) as { runId?: string; error?: string; mode?: string };
       if (!res.ok || !d.runId) {
-        flash(res.status === 429 ? 'Hermes sedang penuh. Coba lagi sebentar.' : res.status === 401 || res.status === 403 ? 'Sesi login berakhir. Muat ulang halaman.' : d.error || 'Pesan suara gagal dikirim.');
+        flash(res.status === 429 ? ht('hermes.vo.l.full') : res.status === 401 || res.status === 403 ? ht('hermes.vo.l.session_over') : d.error || ht('hermes.vo.l.msg_fail'));
         dispatch({ type: 'HEARING', on: false });
         return;
       }
@@ -296,7 +297,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
       dispatch({ type: 'UTTERANCE_SENT' });
       armFiller(4500);
     } catch {
-      flash('Tidak dapat menghubungi portal.');
+      flash(ht('hermes.vo.s.portal'));
       dispatch({ type: 'HEARING', on: false });
     }
   }
@@ -362,7 +363,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
         return false;
       }
       case 'tool.started': {
-        const h = toolHint(ev.tool);
+        const h = toolHintT(ev.tool);
         hintRef.current = h;
         setHint(h);
         if (!realSpoke.current && !fillerTimer.current && fillerN.current === 0) armFiller(3500);
@@ -371,9 +372,9 @@ export function useVoiceSession(o: Opts): VoiceSession {
       case 'tool.completed':
         return false;
       case 'approval.request':
-        hintRef.current = 'menunggu persetujuan';
-        setHint('menunggu persetujuan di chat');
-        if (!suppress.current) speak('Saya butuh persetujuan Anda. Silakan lihat layar chat.', false);
+        hintRef.current = ht('hermes.vo.h.approval');
+        setHint(ht('hermes.vo.h.approval_chat'));
+        if (!suppress.current) speak(ht('hermes.vo.l.need_appr'), false);
         return false;
       case 'clarify.request':
         pendingClarify.current = { runId: id, requestId: ev.requestId };
@@ -392,8 +393,8 @@ export function useVoiceSession(o: Opts): VoiceSession {
         return true;
       }
       case 'run.failed':
-        if (!suppress.current) speak('Maaf, ada kesalahan saat mengerjakannya. Lihat detailnya di chat.', false);
-        flash(ev.error ? `Gagal: ${String(ev.error).slice(0, 140)}` : 'Tugas gagal.');
+        if (!suppress.current) speak(ht('hermes.vo.l.err_speak'), false);
+        flash(ev.error ? ht('hermes.vo.l.failed_x', { err: String(ev.error).slice(0, 140) }) : ht('hermes.vo.l.task_failed'));
         runEnded(id, 'failed');
         return true;
       case 'run.cancelled':
@@ -456,7 +457,7 @@ export function useVoiceSession(o: Opts): VoiceSession {
     (async () => {
       // 1) microphone with echo cancellation / noise suppression (also feeds the orb + barge-in)
       if (!navigator.mediaDevices?.getUserMedia) {
-        setProblem('Mikrofon butuh koneksi aman (HTTPS) dan browser modern. Anda tetap bisa mengetik.');
+        setProblem(ht('hermes.vo.s.https'));
         setMicOk(false);
       } else {
         try {
@@ -498,11 +499,11 @@ export function useVoiceSession(o: Opts): VoiceSession {
         } catch (e) {
           const name = e instanceof DOMException ? e.name : '';
           setMicOk(false);
-          setProblem(MIC_ERR[name] ?? 'Mikrofon tidak bisa dibuka. Anda tetap bisa mengetik.');
+          setProblem(MIC_ERR[name] ?? ht('hermes.vo.s.mic_open_type'));
         }
       }
       if (disposed.current) return;
-      if (!stt.available()) setProblem((p) => p || 'Browser ini belum mendukung pengenalan suara (gunakan Chrome, Edge, atau Safari terbaru). Anda tetap bisa mengetik, dan jawaban tetap dibacakan.');
+      if (!stt.available()) setProblem((p) => p || ht('hermes.vo.s.no_stt'));
       dispatch({ type: 'START' });
       try {
         const nav = navigator as unknown as { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } };

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useT } from '@/lib/i18n/client';
 import { cn } from './cn';
 import { Dialog } from './Dialog';
 import { Kbd } from './Badge';
@@ -29,7 +30,8 @@ function score(c: Command, q: string): number {
   return i === needle.length ? 10 : 0;
 }
 
-export function CommandPalette({ open, onClose, commands, placeholder = 'Ketik perintah atau cari…' }: { open: boolean; onClose: () => void; commands: Command[]; placeholder?: string }) {
+export function CommandPalette({ open, onClose, commands, placeholder }: { open: boolean; onClose: () => void; commands: Command[]; placeholder?: string }) {
+  const t = useT();
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -93,7 +95,7 @@ export function CommandPalette({ open, onClose, commands, placeholder = 'Ketik p
         <Kbd>Esc</Kbd>
       </div>
       <ul id="cmdk-list" ref={listRef} role="listbox" aria-label="Perintah" className="max-h-[min(50dvh,24rem)] overflow-y-auto p-1.5 scroll-thin">
-        {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-muted">Tidak ada perintah yang cocok.</li>}
+        {results.length === 0 && <li className="px-3 py-8 text-center text-sm text-fg-muted">{t('misc.cmd_empty')}</li>}
         {results.map((c, i) => {
           const header = c.group !== lastGroup ? c.group : null;
           // eslint-disable-next-line react-hooks/immutability -- intentional: React Compiler rule; fixing would alter runtime behaviour
@@ -128,8 +130,8 @@ export function CommandPalette({ open, onClose, commands, placeholder = 'Ketik p
         })}
       </ul>
       <div className="hidden items-center gap-3 border-t border-line bg-sunken px-4 py-2 text-xs text-fg-subtle sm:flex">
-        <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> pilih</span>
-        <span className="flex items-center gap-1"><Kbd>Enter</Kbd> jalankan</span>
+        <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {t('misc.cmd_select')}</span>
+        <span className="flex items-center gap-1"><Kbd>Enter</Kbd> {t('misc.cmd_run')}</span>
       </div>
     </Dialog>
   );

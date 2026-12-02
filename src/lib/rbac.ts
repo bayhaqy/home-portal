@@ -39,6 +39,7 @@ export const NAV: NavItem[] = [
   { href: '/camera', label: 'Kamera', perm: 'camera' },
   { href: '/vault', label: 'Vault', perm: 'vault' },
   { href: '/trading', label: 'Trading', perm: 'trading' },
+  { href: '/power', label: 'Listrik', perm: null },
   { href: '/applications', label: 'Applications', perm: null },
   { href: '/audit', label: 'Audit Log', perm: 'audit' },
   { href: '/users', label: 'Users', perm: 'users' },

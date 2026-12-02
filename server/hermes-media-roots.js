@@ -30,7 +30,16 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.markdown': 'text/markdown; charset=utf-8',
   '.ogv': 'video/ogg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.oga': 'audio/ogg',
   '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  // Documents: download-only (never rendered by the browser), see DOWNLOAD_ONLY.
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.doc': 'application/msword', '.xls': 'application/vnd.ms-excel', '.ppt': 'application/vnd.ms-powerpoint',
+  '.odt': 'application/vnd.oasis.opendocument.text', '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+  '.rtf': 'application/rtf', '.zip': 'application/zip', '.json': 'application/json',
 };
+/** Types that are always sent as an attachment (the browser must not open or execute them). */
+const DOWNLOAD_ONLY = new Set(['.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt', '.odt', '.ods', '.rtf', '.zip', '.json']);
 
 /** Real (realpath'ed) absolute roots that currently exist. */
 function allowedRoots(home, { browserHarness = true } = {}) {
@@ -44,4 +53,4 @@ function allowedRoots(home, { browserHarness = true } = {}) {
   return out;
 }
 
-module.exports = { ROOTS, TYPES, allowedRoots };
+module.exports = { ROOTS, TYPES, DOWNLOAD_ONLY, allowedRoots };

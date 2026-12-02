@@ -7,7 +7,7 @@ interface Ctx {
   locale: Locale;
   t: TFn;
 }
-const I18nContext = createContext<Ctx>({ locale: 'en', t: makeT('en') });
+const I18nContext = createContext<Ctx>({ locale: 'id', t: makeT('id') });
 
 export function I18nProvider({ locale, children }: { locale: Locale; children: React.ReactNode }) {
   const value = useMemo(() => ({ locale, t: makeT(locale) }), [locale]);

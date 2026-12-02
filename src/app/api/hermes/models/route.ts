@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { gatewayDown, hermesFetch, hermesGuard } from '@/lib/hermes';
 
 export const runtime = 'nodejs';
@@ -61,6 +62,7 @@ async function load(): Promise<ModelsOut | null> {
 
 /** GET /api/hermes/models[?refresh=1] — models the owner can pick per chat turn. */
 export async function GET(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   const refresh = req.nextUrl.searchParams.get('refresh') === '1';
@@ -74,7 +76,7 @@ export async function GET(req: NextRequest) {
     const data = await inflight;
     if (!data) {
       if (cache) return NextResponse.json(cache.data);
-      return NextResponse.json({ error: 'Daftar model Hermes tidak tersedia.' }, { status: 502 });
+      return NextResponse.json({ error: tr('hermes.api.models_down') }, { status: 502 });
     }
     cache = { at: Date.now(), data };
     return NextResponse.json(data);

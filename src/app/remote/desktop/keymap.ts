@@ -1,3 +1,4 @@
+import type { MessageKey } from '@/lib/i18n/core';
 // KeyboardEvent.code -> Windows virtual-key code, plus the special-keys sheet.
 
 export const VK = {
@@ -121,32 +122,36 @@ export const MOD_VK: Record<Modifier, number> = {
   win: VK.WIN,
 };
 
+/** Plain text, or a message key to translate at render time. */
+export type Txt = string | { key: MessageKey };
+const L = (key: MessageKey): Txt => ({ key });
+
 export interface SpecialKey {
   label: string;
   /** Screen-reader label. */
-  aria: string;
+  aria: Txt;
   keys: number[];
   /** Ask for confirmation first (e.g. Alt+F4). */
-  confirm?: string;
+  confirm?: Txt;
 }
 
 export interface SpecialGroup {
-  title: string;
+  title: Txt;
   items: SpecialKey[];
 }
 
-const k = (label: string, aria: string, keys: number[], confirm?: string): SpecialKey => ({ label, aria, keys, confirm });
+const k = (label: string, aria: Txt, keys: number[], confirm?: Txt): SpecialKey => ({ label, aria, keys, confirm });
 
 export const SPECIAL_GROUPS: SpecialGroup[] = [
   {
-    title: 'Tombol umum',
+    title: L('remote.k.general'),
     items: [
       k('Esc', 'Escape', [VK.ESC]),
       k('Tab', 'Tab', [VK.TAB]),
       k('Enter', 'Enter', [VK.ENTER]),
       k('⌫', 'Backspace', [VK.BACK]),
       k('Del', 'Delete', [VK.DEL]),
-      k('Win', 'Tombol Windows', [VK.WIN]),
+      k('Win', L('remote.k.win'), [VK.WIN]),
       k('Home', 'Home', [VK.HOME]),
       k('End', 'End', [VK.END]),
       k('PgUp', 'Page Up', [VK.PGUP]),
@@ -156,33 +161,33 @@ export const SPECIAL_GROUPS: SpecialGroup[] = [
     ],
   },
   {
-    title: 'Panah',
+    title: L('remote.k.arrows'),
     items: [
-      k('←', 'Panah kiri', [VK.LEFT]),
-      k('↑', 'Panah atas', [VK.UP]),
-      k('↓', 'Panah bawah', [VK.DOWN]),
-      k('→', 'Panah kanan', [VK.RIGHT]),
+      k('←', L('remote.k.left'), [VK.LEFT]),
+      k('↑', L('remote.k.up'), [VK.UP]),
+      k('↓', L('remote.k.down'), [VK.DOWN]),
+      k('→', L('remote.k.right'), [VK.RIGHT]),
     ],
   },
   {
-    title: 'Pintasan',
+    title: L('remote.k.shortcuts'),
     items: [
-      k('Alt+Tab', 'Alt Tab, ganti jendela', [VK.ALT, VK.TAB]),
-      k('Ctrl+C', 'Salin', [VK.CTRL, 0x43]),
-      k('Ctrl+V', 'Tempel', [VK.CTRL, 0x56]),
-      k('Ctrl+X', 'Potong', [VK.CTRL, 0x58]),
-      k('Ctrl+Z', 'Urungkan', [VK.CTRL, 0x5a]),
-      k('Ctrl+A', 'Pilih semua', [VK.CTRL, 0x41]),
-      k('Ctrl+S', 'Simpan', [VK.CTRL, 0x53]),
-      k('Win+D', 'Tampilkan desktop', [VK.WIN, 0x44]),
-      k('Win+E', 'Buka File Explorer', [VK.WIN, 0x45]),
-      k('Win+R', 'Jendela Run', [VK.WIN, 0x52]),
+      k('Alt+Tab', L('remote.k.alttab'), [VK.ALT, VK.TAB]),
+      k('Ctrl+C', L('remote.k.copy'), [VK.CTRL, 0x43]),
+      k('Ctrl+V', L('remote.k.paste'), [VK.CTRL, 0x56]),
+      k('Ctrl+X', L('remote.k.cut'), [VK.CTRL, 0x58]),
+      k('Ctrl+Z', L('remote.k.undo'), [VK.CTRL, 0x5a]),
+      k('Ctrl+A', L('remote.k.selall'), [VK.CTRL, 0x41]),
+      k('Ctrl+S', L('remote.k.save'), [VK.CTRL, 0x53]),
+      k('Win+D', L('remote.k.desktop'), [VK.WIN, 0x44]),
+      k('Win+E', L('remote.k.explorer'), [VK.WIN, 0x45]),
+      k('Win+R', L('remote.k.run'), [VK.WIN, 0x52]),
       k('Task Mgr', 'Task Manager, Ctrl Shift Escape', [VK.CTRL, VK.SHIFT, VK.ESC]),
-      k('Alt+F4', 'Tutup jendela aktif, Alt F4', [VK.ALT, VK.F1 + 3], 'Tutup jendela yang sedang aktif di PC (Alt+F4)?'),
+      k('Alt+F4', L('remote.k.altf4'), [VK.ALT, VK.F1 + 3], L('remote.k.altf4_confirm')),
     ],
   },
   {
-    title: 'Tombol fungsi',
+    title: L('remote.k.function'),
     items: Array.from({ length: 12 }, (_, i) => k(`F${i + 1}`, `F${i + 1}`, [VK.F1 + i])),
   },
 ];

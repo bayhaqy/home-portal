@@ -3,6 +3,8 @@ import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -17,11 +19,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (g.res) return g.res;
   const { id } = await params;
   const n = Number(id);
-  if (!Number.isInteger(n) || n <= 0) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!Number.isInteger(n) || n <= 0) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const kind = req.nextUrl.searchParams.get('kind') === 'thumb' ? 'thumb' : 'file';
   const download = req.nextUrl.searchParams.get('download') === '1';
   const f = camera().mediaFor(n, kind);
-  if (!f) return NextResponse.json({ error: 'Berkas tidak ditemukan.' }, { status: 404 });
+  if (!f) return NextResponse.json({ error: reqT(req)('camera.err.file_not_found') }, { status: 404 });
 
   const headers: Record<string, string> = {
     'Content-Type': f.type,
@@ -68,10 +70,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   if (g.res) return g.res;
   const { id } = await params;
   const n = Number(id);
-  if (!Number.isInteger(n) || n <= 0) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!Number.isInteger(n) || n <= 0) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const ev = camera().getEvent(n);
-  if (!ev) return NextResponse.json({ error: 'Rekaman tidak ditemukan.' }, { status: 404 });
-  if (!camera().deleteEvent(n)) return NextResponse.json({ error: 'Rekaman masih berjalan.' }, { status: 409 });
+  if (!ev) return NextResponse.json({ error: reqT(req)('camera.err.rec_not_found') }, { status: 404 });
+  if (!camera().deleteEvent(n)) return NextResponse.json({ error: reqT(req)('camera.err.rec_running') }, { status: 409 });
   cameraAudit(req, g.user, 'camera.delete', `event=${n} type=${ev.type} source=${ev.source}`, 'warning');
   return NextResponse.json({ ok: true });
 }

@@ -4,6 +4,7 @@ import { Badge, IconCheck } from '@/components/ui';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { shortModel } from './lib';
+import { ht } from './i18n-helper';
 
 export interface ModelChoice {
   provider: string;
@@ -63,13 +64,11 @@ export default function ModelPicker({
     };
   }, [open]);
 
-  const defaultLabel = data?.current.model ? shortModel(data.current.model) : 'Bawaan Hermes';
+  const defaultLabel = data?.current.model ? shortModel(data.current.model) : ht('hermes.mp.default');
   const label = choice ? shortModel(choice.model) : sessionModel ? shortModel(sessionModel) : defaultLabel;
   const title = choice
-    ? `Model dipilih: ${choice.provider ? `${choice.provider} · ` : ''}${choice.model}`
-    : `Model bawaan dari konfigurasi Hermes${data?.current.model ? `: ${data.current.provider} · ${data.current.model}` : ''}${
-        sessionModel ? ` (sesi ini terakhir memakai ${sessionModel})` : ''
-      }`;
+    ? ht('hermes.mp.chosen', { model: `${choice.provider ? `${choice.provider} · ` : ''}${choice.model}` })
+    : ht('hermes.mp.cfg', { cur: data?.current.model ? `: ${data.current.provider} · ${data.current.model}` : '', sess: sessionModel ? ht('hermes.mp.sess', { model: sessionModel }) : '' });
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -114,7 +113,7 @@ export default function ModelPicker({
           <path d="M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z" />
         </svg>
         <span className="truncate">{label}</span>
-        {choice && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" aria-label="(dipilih manual)" />}
+        {choice && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" aria-label={ht('hermes.mp.manual')} />}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3 w-3 shrink-0" aria-hidden="true">
           <path d="M6 9l6 6 6-6" />
         </svg>
@@ -123,32 +122,32 @@ export default function ModelPicker({
         <div className="absolute bottom-full left-0 z-50 mb-2 flex max-h-[60dvh] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl bg-surface shadow-pop">
           <div className="border-b border-line p-2">
             <label htmlFor={`${listId}-q`} className="sr-only">
-              Cari model
+              {ht('hermes.mp.search_label')}
             </label>
             <input
               id={`${listId}-q`}
               ref={searchRef}
               className="h-8 w-full rounded-md border border-line-strong bg-surface px-2.5 text-base outline-none placeholder:text-fg-subtle focus-visible:border-accent sm:text-sm"
-              placeholder="Cari model…"
+              placeholder={ht('hermes.mp.search_ph')}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               autoComplete="off"
             />
           </div>
-          <ul id={listId} role="listbox" aria-label="Pilih model" className="min-h-0 flex-1 overflow-y-auto p-1 text-sm">
+          <ul id={listId} role="listbox" aria-label={ht('hermes.mp.pick')} className="min-h-0 flex-1 overflow-y-auto p-1 text-sm">
             <li role="option" aria-selected={!choice}>
               <button
                 type="button"
                 className={`flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-hover ${!choice ? 'bg-accent-soft' : ''}`}
                 onClick={() => pick(null)}
               >
-                <span className="font-semibold">Bawaan Hermes</span>
+                <span className="font-semibold">{ht('hermes.mp.default')}</span>
                 <span className="text-[11px] text-neutral-500">
-                  {data?.current.model ? `${data.current.provider} · ${data.current.model}` : 'Diatur di config.yaml Hermes (model.default)'}
+                  {data?.current.model ? `${data.current.provider} · ${data.current.model}` : ht('hermes.mp.set_in')}
                 </span>
               </button>
             </li>
-            {loading && !data && <li className="px-3 py-3 text-xs text-neutral-500">Memuat daftar model…</li>}
+            {loading && !data && <li className="px-3 py-3 text-xs text-neutral-500">{ht('hermes.mp.loading')}</li>}
             {error && !data && <li className="px-3 py-3 text-xs text-brand-700">{error}</li>}
             {filtered.map((p) => (
               <li key={p.slug} role="presentation">
@@ -164,21 +163,21 @@ export default function ModelPicker({
                           onClick={() => pick({ provider: p.slug, model: m })}
                         >
                           <span className="min-w-0 flex-1 truncate">{m}</span>
-                          {p.bad.has(m) && <Badge tone="warn" className="h-4 px-1 font-sans" title="Hermes menandai model ini tidak tersedia untuk akun Anda">tidak tersedia</Badge>}
-                          {/:free$/.test(m) && <Badge tone="ok" className="h-4 px-1 font-sans">gratis</Badge>}
+                          {p.bad.has(m) && <Badge tone="warn" className="h-4 px-1 font-sans" title={ht('hermes.mp.bad_tip')}>{ht('hermes.mp.bad')}</Badge>}
+                          {/:free$/.test(m) && <Badge tone="ok" className="h-4 px-1 font-sans">{ht('hermes.mp.free')}</Badge>}
                           {sel && <IconCheck size={14} className="text-accent" />}
                         </button>
                       </li>
                     );
                   })}
-                  {p.more > 0 && <li className="px-3 py-1 text-[11px] text-neutral-400">+{p.more} lainnya — persempit pencarian</li>}
+                  {p.more > 0 && <li className="px-3 py-1 text-[11px] text-neutral-400">{ht('hermes.mp.more', { n: p.more })}</li>}
                 </ul>
               </li>
             ))}
-            {data && filtered.length === 0 && q && <li className="px-3 py-3 text-xs text-neutral-500">Tidak ada model cocok.</li>}
+            {data && filtered.length === 0 && q && <li className="px-3 py-3 text-xs text-neutral-500">{ht('hermes.mp.none')}</li>}
           </ul>
           <p className="border-t border-line px-3 py-2 text-[11px] leading-snug text-fg-subtle">
-            Pilihan berlaku untuk pesan berikutnya dan dikunci ke sesi ini. Hanya penyedia yang sudah login di Hermes yang tampil.
+            {ht('hermes.mp.note')}
           </p>
         </div>
       )}

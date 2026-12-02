@@ -7,6 +7,7 @@
 // block with a note. The SVG is library output from strict mode.
 import { useEffect, useId, useState } from 'react';
 import { CodeBlock } from './Markdown';
+import { ht } from './i18n-helper';
 
 let initialised = false;
 
@@ -42,7 +43,7 @@ export default function MermaidBlock({ code }: { code: string }) {
   if (error) {
     return (
       <div>
-        <p className="mt-3 text-[11px] text-neutral-500">Diagram tidak dapat ditampilkan ({error}). Menampilkan kode sumber.</p>
+        <p className="mt-3 text-[11px] text-neutral-500">{ht('hermes.mm.fail', { error })}</p>
         <CodeBlock code={code} lang="mermaid" />
       </div>
     );
@@ -59,13 +60,13 @@ export default function MermaidBlock({ code }: { code: string }) {
   return (
     <div className="my-3 overflow-hidden rounded-xl border border-neutral-200">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-neutral-50 px-3 py-2">
-        <span className="text-xs font-semibold">Diagram</span>
+        <span className="text-xs font-semibold">{ht('hermes.mm.diagram')}</span>
         <span className="flex flex-wrap gap-1.5">
           <button type="button" className="btn-outline btn-sm" onClick={() => setShowSource((s) => !s)} aria-pressed={showSource}>
-            {showSource ? 'Lihat diagram' : 'Lihat sumber'}
+            {showSource ? ht('hermes.mm.see_diagram') : ht('hermes.mm.see_src')}
           </button>
           <button type="button" className="btn-outline btn-sm" onClick={download} disabled={!svg}>
-            Unduh SVG
+            {ht('hermes.mm.dl')}
           </button>
         </span>
       </div>
@@ -74,7 +75,7 @@ export default function MermaidBlock({ code }: { code: string }) {
       ) : svg ? (
         <div className="overflow-x-auto bg-white p-3 [&_svg]:mx-auto [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (
-        <p className="px-3 py-4 text-xs text-neutral-500">Membuat diagram…</p>
+        <p className="px-3 py-4 text-xs text-neutral-500">{ht('hermes.mm.making')}</p>
       )}
     </div>
   );

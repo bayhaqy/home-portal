@@ -379,7 +379,7 @@ function RemoteTab({ sessionId, pageNo, t, locale }: { sessionId: string | null;
                   <td className={RT.td} data-label={t('audit.col.start_short')}><span>{formatTime(s.started_at, tag)}</span></td>
                   <td className={RT.td} data-label={t('audit.col.duration')}>
                     {s.ended_at ? (
-                      <span>{formatDuration(s.started_at, s.ended_at)}</span>
+                      <span>{formatDuration(s.started_at, s.ended_at, locale)}</span>
                     ) : (
                       <span className="badge-green">{t('audit.active')}</span>
                     )}

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { GUIDE_MD_EN, GUIDE_MD_ID } from './content';
+import { GUIDE_MD_ID, GUIDE_MD_EN } from './content';
 import { getLocale } from '@/lib/i18n/server';
 import { makeT } from '@/lib/i18n/core';
 import { parseDocs } from './render';
+import DocsSearch from './DocsSearch';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: makeT(await getLocale())('docs.title') };
@@ -36,6 +37,8 @@ export default async function DocsPage() {
         <h1 className="page-title">{title}</h1>
         <p className="page-sub">{t('docs.sub')}</p>
       </header>
+
+      <DocsSearch markdown={locale === 'id' ? GUIDE_MD_ID : GUIDE_MD_EN} />
 
       <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
         {/* Mobile: collapsible table of contents */}

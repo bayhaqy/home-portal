@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useT } from '@/lib/i18n/client';
 import { cn } from './cn';
 import { IconAlert, IconCheckCircle, IconInfo, IconX } from './icons';
 
@@ -53,6 +54,7 @@ const ICON: Record<ToastTone, ReactNode> = {
 
 /** Mount once near the app root. Bottom-center on phones (above the composer), bottom-right on desktop. */
 export function Toaster() {
+  const tr = useT();
   const list = useSyncExternalStore(subscribe, snapshot, () => server);
   useEffect(() => () => void 0, []);
   if (!list.length) return null;
@@ -70,7 +72,7 @@ export function Toaster() {
               </button>
             )}
           </div>
-          <button type="button" aria-label="Tutup notifikasi" onClick={() => toast.dismiss(t.id)} className="ui-press flex size-8 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:size-11">
+          <button type="button" aria-label={tr('misc.close_notice')} onClick={() => toast.dismiss(t.id)} className="ui-press flex size-8 shrink-0 items-center justify-center rounded-md text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:size-11">
             <IconX size={15} />
           </button>
         </div>

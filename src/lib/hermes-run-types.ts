@@ -1,6 +1,6 @@
 // Shared (client + server) types for the Hermes run manager.
 // PURE TYPES/CONSTANTS ONLY — never import server modules here; client components import this file.
-// Contract documentation: docs/HERMES-RUNS.md
+// Contract documentation: docs/en/HERMES-RUNS.md
 
 export type RunStatus =
   | 'queued'

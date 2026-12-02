@@ -7,6 +7,9 @@
 //  - "Bagikan item ke Hermes" picker (needs Bitwarden unlocked)
 //  - Legacy items added directly to Hermes' vault ("Hanya di Hermes")
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
+import { ht } from './i18n-helper';
 import {
   ApiError,
   CodeInput,
@@ -22,18 +25,19 @@ import {
   type StatusInfo,
 } from '../vault/shared';
 
-const HV_KIND: Record<string, string> = { login: 'Login', payment: 'Kartu', address: 'Alamat' };
+const HV_KIND: Record<string, MessageKey> = { login: 'hermes.vp.kind.login', payment: 'hermes.vp.kind.payment', address: 'hermes.vp.kind.address' };
 
 export default function VaultPanel({ mfaEnabled }: { mfaEnabled: boolean }) {
+  const tr = useT();
   if (!mfaEnabled) {
     return (
       <div className="p-3 sm:p-4">
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          Vault mewajibkan MFA. Aktifkan MFA di{' '}
+          {tr('hermes.vp.mfa_a')}{' '}
           <a href="/settings" className="font-semibold underline">
             Settings
           </a>{' '}
-          terlebih dahulu.
+          {tr('hermes.vp.mfa_b')}
         </div>
       </div>
     );
@@ -46,6 +50,7 @@ export default function VaultPanel({ mfaEnabled }: { mfaEnabled: boolean }) {
 }
 
 function PanelInner() {
+  const tr = useT();
   const { call } = useVault();
   const [status, setStatus] = useState<StatusInfo | null>(null);
   const [links, setLinks] = useState<HermesLinkInfo[] | null>(null);
@@ -79,7 +84,7 @@ function PanelInner() {
       setHermesOnly(h.hermesOnly);
       setHermesError(h.hermesError);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal memuat vault');
+      setError(e instanceof Error ? e.message : ht('hermes.vp.load_fail'));
     } finally {
       setLoading(false);
     }
@@ -98,7 +103,7 @@ function PanelInner() {
       setPickItems(r.items.filter((i) => i.type === 'login' || i.type === 'card' || i.type === 'identity'));
     } catch (e) {
       setPicker(false);
-      setError(e instanceof Error ? e.message : 'Gagal memuat item Bitwarden');
+      setError(e instanceof Error ? e.message : ht('hermes.vp.bw_load_fail'));
       if (e instanceof ApiError && e.code === 'locked') void load();
     }
   };
@@ -108,11 +113,11 @@ function PanelInner() {
     setError('');
     try {
       await call('/api/vault/hermes', { method: 'POST', body: { action, id: l.bwId } });
-      say(action === 'resync' ? `"${l.label}" disinkronkan ulang.` : `"${l.label}" dicabut dari Hermes.`);
+      say(ht(action === 'resync' ? 'hermes.vp.resynced' : 'hermes.vp.revoked', { label: l.label }));
       setPickItems(null);
       await load();
     } catch (e) {
-      if (!(e instanceof ApiError && e.code === 'cancelled')) setError(e instanceof Error ? e.message : 'Gagal');
+      if (!(e instanceof ApiError && e.code === 'cancelled')) setError(e instanceof Error ? e.message : ht('hermes.vp.fail'));
     } finally {
       setBusy('');
     }
@@ -127,11 +132,11 @@ function PanelInner() {
         method: 'DELETE',
         body: { code: del.code, label: del.item.label },
       });
-      say(`"${del.item.label}" dihapus dari vault Hermes.`);
+      say(ht('hermes.vp.deleted', { label: del.item.label }));
       setDel(null);
       await load();
     } catch (err) {
-      setDel((d) => (d ? { ...d, busy: false, code: '', error: err instanceof Error ? err.message : 'Gagal menghapus' } : d));
+      setDel((d) => (d ? { ...d, busy: false, code: '', error: err instanceof Error ? err.message : ht('hermes.vp.del_fail') } : d));
     }
   };
 
@@ -145,27 +150,27 @@ function PanelInner() {
 
   const stateBadge =
     status?.status === 'unlocked' ? (
-      <span className="badge-green">Bitwarden terbuka</span>
+      <span className="badge-green">{tr('hermes.vp.bw_open')}</span>
     ) : status?.status === 'locked' ? (
-      <span className="badge-gray">Bitwarden terkunci</span>
+      <span className="badge-gray">{tr('hermes.vp.bw_locked')}</span>
     ) : status?.status === 'unauthenticated' ? (
-      <span className="badge-amber">Bitwarden belum login</span>
+      <span className="badge-amber">{tr('hermes.vp.bw_unauth')}</span>
     ) : status?.status === 'error' ? (
-      <span className="badge-red">Bitwarden CLI error</span>
+      <span className="badge-red">{tr('hermes.vp.bw_error')}</span>
     ) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">Vault untuk Hermes</h2>
-          <p className="text-xs text-fg-muted">Login dari Bitwarden yang boleh dipakai Hermes. Model AI tidak pernah melihat nilai rahasia.</p>
+          <h2 className="text-sm font-semibold">{tr('hermes.vp.title')}</h2>
+          <p className="text-xs text-fg-muted">{tr('hermes.vp.sub')}</p>
         </div>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => void load()} disabled={loading} aria-label="Muat ulang">
+        <button type="button" className="btn-ghost btn-sm" onClick={() => void load()} disabled={loading} aria-label={tr('hermes.vp.reload')}>
           ⟳
         </button>
         <a href="/vault" className="btn-outline btn-sm">
-          Kelola di Vault
+          {tr('hermes.vp.manage')}
         </a>
       </div>
 
@@ -176,12 +181,12 @@ function PanelInner() {
         </span>
         {unlocked ? (
           <button type="button" className="btn-primary btn-sm" onClick={() => void openPicker()}>
-            Bagikan item ke Hermes
+            {tr('hermes.vp.share')}
           </button>
         ) : (
           status && (
             <a href="/vault" className="btn-dark btn-sm">
-              {status.status === 'locked' ? 'Buka kunci di Vault' : 'Buka Vault'}
+              {status.status === 'locked' ? tr('hermes.vp.unlock_in_vault') : tr('hermes.vp.open_vault')}
             </a>
           )
         )}
@@ -198,7 +203,7 @@ function PanelInner() {
         </div>
       )}
       {hermesError && (
-        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">Vault Hermes: {hermesError}</div>
+        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{tr('hermes.vp.hermes_vault_err', { err: hermesError })}</div>
       )}
 
       {picker && (
@@ -207,20 +212,20 @@ function PanelInner() {
             <input
               className="input"
               type="search"
-              placeholder="Cari item Bitwarden…"
+              placeholder={tr('hermes.vp.search_ph')}
               autoFocus
               value={pickQ}
               onChange={(e) => setPickQ(e.target.value)}
-              aria-label="Cari item Bitwarden"
+              aria-label={tr('hermes.vp.search_aria')}
             />
             <button type="button" className="btn-ghost btn-sm min-h-11 shrink-0" onClick={() => setPicker(false)}>
-              Tutup
+              {tr('hermes.vp.close')}
             </button>
           </div>
           {pickItems === null ? (
-            <p className="text-xs text-fg-muted">Memuat…</p>
+            <p className="text-xs text-fg-muted">{tr('hermes.vp.loading')}</p>
           ) : pickFiltered.length === 0 ? (
-            <p className="text-xs text-fg-muted">Tidak ada item.</p>
+            <p className="text-xs text-fg-muted">{tr('hermes.vp.no_items')}</p>
           ) : (
             <ul className="max-h-72 divide-y divide-neutral-100 overflow-y-auto rounded-xl bg-surface">
               {pickFiltered.map((i) => (
@@ -234,7 +239,7 @@ function PanelInner() {
                       <span className="block truncate text-sm font-semibold">{i.name}</span>
                       <span className="block truncate text-xs text-fg-muted">{i.username || i.uris[0]?.host || i.type}</span>
                     </span>
-                    {i.sharedWithHermes && <span className="badge-dark">Sudah</span>}
+                    {i.sharedWithHermes && <span className="badge-dark">{tr('hermes.vp.shared_already')}</span>}
                   </button>
                 </li>
               ))}
@@ -243,12 +248,12 @@ function PanelInner() {
         </div>
       )}
 
-      <h3 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">Dari Bitwarden</h3>
+      <h3 className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">{tr('hermes.vp.from_bw')}</h3>
       {links === null ? (
-        <p className="text-sm text-fg-muted">{loading ? 'Memuat…' : ''}</p>
+        <p className="text-sm text-fg-muted">{loading ? tr('hermes.vp.loading') : ''}</p>
       ) : links.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line-strong p-4 text-center text-sm text-fg-muted">
-          Belum ada item Bitwarden yang dibagikan ke Hermes.
+          {tr('hermes.vp.none_shared')}
         </div>
       ) : (
         <ul className="space-y-2">
@@ -256,18 +261,18 @@ function PanelInner() {
             <li key={l.bwId} className="rounded-xl border border-line bg-surface p-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="truncate text-sm font-semibold">{l.label}</span>
-                <span className="badge-gray">{HV_KIND[l.kind] ?? l.kind}</span>
-                {l.needsSync && <span className="badge-amber">Perlu sinkron</span>}
-                {l.missingInBitwarden && <span className="badge-red">Tidak ada di Bitwarden</span>}
-                {l.missingInHermes && <span className="badge-red">Hilang dari Hermes</span>}
+                <span className="badge-gray">{HV_KIND[l.kind] ? tr(HV_KIND[l.kind]) : l.kind}</span>
+                {l.needsSync && <span className="badge-amber">{tr('hermes.vp.needs_sync')}</span>}
+                {l.missingInBitwarden && <span className="badge-red">{tr('hermes.vp.missing_bw')}</span>}
+                {l.missingInHermes && <span className="badge-red">{tr('hermes.vp.missing_hermes')}</span>}
               </div>
               <p className="mt-1 text-xs text-fg-muted">
-                {hostOf(l.origin)} · sinkron {fmtDate(l.syncedAt)}
+                {tr('hermes.vp.synced', { host: hostOf(l.origin), date: fmtDate(l.syncedAt) })}
               </p>
               <p className="mt-1 rounded-lg bg-sunken px-2 py-1 text-[11px] text-fg-muted">
-                Contoh perintah:{' '}
+                {tr('hermes.vp.example')}{' '}
                 <span className="font-mono text-fg">
-                  {l.kind === 'login' ? `login ke ${hostOf(l.origin) || 'situs'} pakai vault '${l.label}'` : `isi data dari vault '${l.label}'`}
+                  {l.kind === 'login' ? tr('hermes.vp.example_login', { site: hostOf(l.origin) || tr('hermes.vp.site'), label: l.label }) : tr('hermes.vp.example_fill', { label: l.label })}
                 </span>
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -275,13 +280,13 @@ function PanelInner() {
                   type="button"
                   className="btn-outline btn-sm flex-1"
                   disabled={!unlocked || !!busy || l.missingInBitwarden === true}
-                  title={unlocked ? undefined : 'Buka kunci Bitwarden dulu'}
+                  title={unlocked ? undefined : tr('hermes.vp.unlock_first')}
                   onClick={() => void act(l, 'resync')}
                 >
-                  {busy === `resync:${l.bwId}` ? 'Menyinkronkan…' : 'Sinkronkan ulang'}
+                  {busy === `resync:${l.bwId}` ? tr('hermes.vp.syncing') : tr('hermes.vp.resync')}
                 </button>
                 <button type="button" className="btn-danger btn-sm flex-1" disabled={!!busy} onClick={() => void act(l, 'revoke')}>
-                  {busy === `revoke:${l.bwId}` ? 'Mencabut…' : 'Cabut dari Hermes'}
+                  {busy === `revoke:${l.bwId}` ? tr('hermes.vp.revoking') : tr('hermes.vp.revoke')}
                 </button>
               </div>
             </li>
@@ -291,18 +296,18 @@ function PanelInner() {
 
       {hermesOnly.length > 0 && (
         <>
-          <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">Hanya di Hermes</h3>
+          <h3 className="mt-4 mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">{tr('hermes.vp.only_hermes')}</h3>
           {del && (
-            <form onSubmit={confirmDelete} className="mb-2 space-y-2 rounded-xl border border-brand-200 bg-brand-50 p-3" role="alertdialog" aria-label="Hapus item">
-              <p className="text-sm font-semibold text-brand-800">Hapus &quot;{del.item.label}&quot; dari vault Hermes?</p>
+            <form onSubmit={confirmDelete} className="mb-2 space-y-2 rounded-xl border border-brand-200 bg-brand-50 p-3" role="alertdialog" aria-label={tr('hermes.vp.del_item')}>
+              <p className="text-sm font-semibold text-brand-800">{tr('hermes.vp.del_confirm', { label: del.item.label })}</p>
               <div className="grid items-end gap-2 sm:grid-cols-2">
                 <CodeInput id="hv-del-code" value={del.code} onChange={(v) => setDel((d) => (d ? { ...d, code: v } : d))} />
                 <div className="flex gap-2">
                   <button type="button" className="btn-outline flex-1" onClick={() => setDel(null)}>
-                    Batal
+                    {tr('hermes.vp.cancel')}
                   </button>
                   <button type="submit" className="btn-danger flex-1" disabled={del.busy || del.code.length !== 6}>
-                    {del.busy ? 'Menghapus…' : 'Hapus'}
+                    {del.busy ? tr('hermes.vp.deleting') : tr('hermes.vp.delete')}
                   </button>
                 </div>
               </div>
@@ -319,8 +324,8 @@ function PanelInner() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-sm font-semibold">{it.label}</span>
-                    <span className="badge-amber">Hanya di Hermes</span>
-                    <span className="badge-gray">{HV_KIND[it.kind] ?? it.kind}</span>
+                    <span className="badge-amber">{tr('hermes.vp.only_hermes')}</span>
+                    <span className="badge-gray">{HV_KIND[it.kind] ? tr(HV_KIND[it.kind]) : it.kind}</span>
                     {it.has_otp && <span className="badge-dark">2FA</span>}
                   </div>
                   <p className="mt-1 truncate text-xs text-fg-muted">
@@ -332,15 +337,15 @@ function PanelInner() {
                   type="button"
                   className="btn-danger btn-sm shrink-0"
                   onClick={() => setDel({ item: it, code: '', busy: false, error: '' })}
-                  aria-label={`Hapus ${it.label}`}
+                  aria-label={tr('hermes.vp.delete_item_n', { label: it.label })}
                 >
-                  Hapus
+                  {tr('hermes.vp.delete')}
                 </button>
               </li>
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-fg-muted">
-            Item lama yang ditambahkan langsung ke vault Hermes. Sebaiknya simpan di Bitwarden lalu bagikan dari sana.
+            {tr('hermes.vp.legacy')}
           </p>
         </>
       )}

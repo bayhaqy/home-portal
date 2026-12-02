@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesGuard } from '@/lib/hermes';
 import { vaultList } from '@/lib/hermes-vault';
 import { getStatus, isUnlocked, listItems } from '@/lib/bitwarden';
@@ -27,11 +28,12 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | 'timeout'> {
  * Returns booleans/metadata only — never usernames, labels or secret values.
  */
 export async function GET(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   const raw = (req.nextUrl.searchParams.get('site') ?? '').slice(0, 300);
   const site = intentFromSite(raw);
-  if (!site) return NextResponse.json({ error: 'Parameter site tidak valid' }, { status: 400 });
+  if (!site) return NextResponse.json({ error: tr('hermes.api.bad_param') }, { status: 400 });
   const host = hostOf(site.origin);
   const matches = (h: string, label: string) => (host ? sameSite(h, host) : hintMatches(site.hint, h, label));
 

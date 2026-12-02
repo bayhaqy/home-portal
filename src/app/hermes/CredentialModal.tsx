@@ -14,6 +14,8 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { ApiError, CodeInput, StepUpProvider, useVault, vapi, type StatusInfo } from '../vault/shared';
 import { hostOfOrigin, originOf } from './credentials';
+import { useT } from '@/lib/i18n/client';
+import { ht } from './i18n-helper';
 
 export interface SavedCredential {
   origin: string;
@@ -49,19 +51,20 @@ export default function CredentialModal(props: {
   /** a chat message is waiting: show "Kirim tanpa kredensial" and label the save "Simpan & lanjutkan" */
   onSkip?: () => void;
 }) {
+  const tr = useT();
   if (!props.mfaEnabled) {
     return (
-      <Sheet title="Simpan kredensial dengan aman" onClose={props.onClose}>
+      <Sheet title={tr('hermes.cm.title')} onClose={props.onClose}>
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Penyimpanan kredensial mewajibkan MFA. Aktifkan MFA di{' '}
+          {tr('hermes.cm.mfa_a')}{' '}
           <a href="/settings" className="font-semibold underline">
             Settings
           </a>{' '}
-          terlebih dahulu.
+          {tr('hermes.cm.mfa_b')}
         </p>
         {props.onSkip && (
           <button type="button" className="btn-outline mt-3 w-full" onClick={props.onSkip}>
-            Kirim tanpa kredensial
+            {tr('hermes.cm.skip')}
           </button>
         )}
       </Sheet>
@@ -89,6 +92,7 @@ function ModalInner({
   intro?: string;
   onSkip?: () => void;
 }) {
+  const tr = useT();
   const { call } = useVault();
   const uid = useId();
   const [status, setStatus] = useState<StatusInfo | null>(null);
@@ -120,7 +124,7 @@ function ModalInner({
       setStatus(s);
       if (s.status !== 'unlocked' && s.status !== 'locked') setMode('hermes');
     } catch {
-      setStatus({ status: 'error', error: 'Status Bitwarden tidak dapat dibaca.' });
+      setStatus({ status: 'error', error: ht('hermes.cm.bw_status_fail') });
       setMode('hermes');
     }
   }, []);
@@ -152,7 +156,7 @@ function ModalInner({
       setPassword(r.value);
       setShowPw(true);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal membuat password.');
+      setErr(e instanceof Error ? e.message : ht('hermes.cm.gen_fail'));
     } finally {
       setBusy('');
     }
@@ -174,7 +178,7 @@ function ModalInner({
     const label = name.trim().replace(/[\r\n]+/g, ' ');
     try {
       if (mode === 'hermes') {
-        setBusy('Menyimpan ke vault Hermes…');
+        setBusy(ht('hermes.cm.busy_hermes'));
         await vapi('/api/hermes/vault', {
           method: 'POST',
           body: {
@@ -190,7 +194,7 @@ function ModalInner({
         return;
       }
       if (needUnlock) {
-        setBusy('Membuka Bitwarden…');
+        setBusy(ht('hermes.cm.busy_unlock'));
         await vapi('/api/vault/unlock', { method: 'POST', body: { password: master, totp: code } });
         setMaster('');
         setCode('');
@@ -198,7 +202,7 @@ function ModalInner({
       }
       let id = createdId;
       if (!id) {
-        setBusy('Menyimpan ke Bitwarden…');
+        setBusy(ht('hermes.cm.busy_bw'));
         const r = await call<{ id: string }>('/api/vault/items', {
           method: 'POST',
           body: { type: 'login', name: label, username: username.trim(), password, totp: totpSecret.trim() || null, uris: [normOrigin] },
@@ -208,16 +212,16 @@ function ModalInner({
         setPassword('');
         setTotpSecret('');
       }
-      setBusy('Membagikan ke Hermes…');
+      setBusy(ht('hermes.cm.busy_share'));
       await call('/api/vault/hermes', { method: 'POST', body: { action: 'share', id, origin: normOrigin } });
       clearSecrets();
       onSaved({ origin: normOrigin, name: label, where: 'bitwarden' });
     } catch (x) {
-      if (x instanceof ApiError && x.code === 'cancelled') setErr('Dibatalkan.');
+      if (x instanceof ApiError && x.code === 'cancelled') setErr(ht('hermes.cm.cancelled'));
       else if (x instanceof ApiError && x.code === 'locked') {
-        setErr('Bitwarden terkunci. Buka kunci dulu atau pilih "Simpan hanya di Hermes".');
+        setErr(ht('hermes.cm.locked'));
         void loadStatus();
-      } else setErr(x instanceof Error ? x.message : 'Gagal menyimpan.');
+      } else setErr(x instanceof Error ? x.message : ht('hermes.cm.save_fail'));
       setCode('');
     } finally {
       setBusy('');
@@ -225,7 +229,7 @@ function ModalInner({
   };
 
   return (
-    <Sheet title="Simpan kredensial dengan aman" onClose={close}>
+    <Sheet title={tr('hermes.cm.title')} onClose={close}>
       <form onSubmit={save} className="space-y-3" autoComplete="off">
         {intro && (
           <p className="rounded-xl border border-brand-200 bg-brand-50/60 p-2.5 text-sm text-fg" role="status">
@@ -233,33 +237,33 @@ function ModalInner({
           </p>
         )}
         <p className="text-xs text-fg-muted">
-          Isian ini tidak masuk ke chat dan tidak pernah dilihat model AI. Hermes hanya mendapat pesan bahwa login untuk situs ini sudah tersedia, lalu mengisinya langsung ke halaman lewat <span className="font-mono">browser_vault</span>.
+          {tr('hermes.cm.intro_a')} <span className="font-mono">browser_vault</span>.
         </p>
 
         {createdId && (
           <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-900" role="status">
-            Sudah tersimpan di Bitwarden. Tinggal dibagikan ke Hermes — tekan simpan lagi.
+            {tr('hermes.cm.created')}
           </p>
         )}
 
         {!createdId && (
           <fieldset className="space-y-1">
-            <legend className="label">Simpan ke</legend>
+            <legend className="label">{tr('hermes.cm.save_to')}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-2 text-sm ${mode === 'bitwarden' ? 'border-brand-600 bg-brand-50/50' : 'border-line'} ${bwUsable ? '' : 'opacity-50'}`}>
                 <input type="radio" name={`${uid}-mode`} className="mt-1" checked={mode === 'bitwarden'} disabled={!bwUsable} onChange={() => setMode('bitwarden')} />
                 <span>
                   <span className="block font-semibold">Bitwarden + Hermes</span>
                   <span className="block text-[11px] text-fg-muted">
-                    {unlocked ? 'Bitwarden terbuka' : locked ? 'Bitwarden terkunci — buka di sini' : 'Bitwarden tidak tersedia'}
+                    {unlocked ? tr('hermes.cm.bw_open') : locked ? tr('hermes.cm.bw_locked_here') : tr('hermes.cm.bw_na')}
                   </span>
                 </span>
               </label>
               <label className={`flex min-h-11 cursor-pointer items-start gap-2 rounded-xl border p-2 text-sm ${mode === 'hermes' ? 'border-brand-600 bg-brand-50/50' : 'border-line'}`}>
                 <input type="radio" name={`${uid}-mode`} className="mt-1" checked={mode === 'hermes'} onChange={() => setMode('hermes')} />
                 <span>
-                  <span className="block font-semibold">Simpan hanya di Hermes</span>
-                  <span className="block text-[11px] text-fg-muted">Vault terenkripsi Hermes saja</span>
+                  <span className="block font-semibold">{tr('hermes.cm.only_hermes')}</span>
+                  <span className="block text-[11px] text-fg-muted">{tr('hermes.cm.only_hermes_sub')}</span>
                 </span>
               </label>
             </div>
@@ -268,7 +272,7 @@ function ModalInner({
 
         <div>
           <label className="label" htmlFor={`${uid}-origin`}>
-            Situs (origin)
+            {tr('hermes.cm.origin')}
           </label>
           <input
             id={`${uid}-origin`}
@@ -276,7 +280,7 @@ function ModalInner({
             inputMode="url"
             autoCapitalize="off"
             spellCheck={false}
-            placeholder="https://contoh.com"
+            placeholder={tr('hermes.cm.origin_ph')}
             value={origin}
             disabled={!!createdId}
             onChange={(e) => {
@@ -285,13 +289,13 @@ function ModalInner({
             }}
             required
           />
-          {origin && !normOrigin && <p className="mt-1 text-[11px] text-brand-700">Situs tidak valid. Contoh: https://github.com</p>}
-          {normOrigin && normOrigin !== origin.trim() && <p className="mt-1 text-[11px] text-fg-muted">Disimpan sebagai {normOrigin}</p>}
+          {origin && !normOrigin && <p className="mt-1 text-[11px] text-brand-700">{tr('hermes.cm.origin_bad')}</p>}
+          {normOrigin && normOrigin !== origin.trim() && <p className="mt-1 text-[11px] text-fg-muted">{tr('hermes.cm.saved_as', { origin: normOrigin })}</p>}
         </div>
 
         <div>
           <label className="label" htmlFor={`${uid}-name`}>
-            Nama item
+            {tr('hermes.cm.item_name')}
           </label>
           <input
             id={`${uid}-name`}
@@ -318,7 +322,7 @@ function ModalInner({
 
             <div>
               <label className="label" htmlFor={`${uid}-pw`}>
-                Password situs
+                {tr('hermes.cm.pw')}
               </label>
               <div className="flex gap-2">
                 <input
@@ -332,12 +336,12 @@ function ModalInner({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
-                <button type="button" className="btn-outline btn-sm min-h-11 shrink-0" onClick={() => setShowPw((s) => !s)} aria-pressed={showPw} aria-label={showPw ? 'Sembunyikan password' : 'Tampilkan password'}>
-                  {showPw ? 'Sembunyikan' : 'Tampilkan'}
+                <button type="button" className="btn-outline btn-sm min-h-11 shrink-0" onClick={() => setShowPw((s) => !s)} aria-pressed={showPw} aria-label={showPw ? tr('hermes.cm.hide_pw') : tr('hermes.cm.show_pw')}>
+                  {showPw ? tr('hermes.cm.hide') : tr('hermes.cm.show')}
                 </button>
                 {unlocked && (
-                  <button type="button" className="btn-outline btn-sm min-h-11 shrink-0" onClick={() => void generate()} disabled={!!busy} title="Buat password acak yang kuat (Bitwarden)">
-                    {busy === 'gen' ? '…' : 'Buat'}
+                  <button type="button" className="btn-outline btn-sm min-h-11 shrink-0" onClick={() => void generate()} disabled={!!busy} title={tr('hermes.cm.gen_title')}>
+                    {busy === 'gen' ? '…' : tr('hermes.cm.gen')}
                   </button>
                 )}
               </div>
@@ -346,15 +350,15 @@ function ModalInner({
             <div>
               <div className="flex items-center gap-1.5">
                 <label className="label !mb-0" htmlFor={`${uid}-totp`}>
-                  Kunci 2FA situs (opsional) — isi jika akun situs ini memakai aplikasi authenticator; ini BUKAN kode MFA Home Portal
+                  {tr('hermes.cm.totp_label')}
                 </label>
                 <button
                   type="button"
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs font-semibold text-fg-muted hover:bg-hover"
-                  aria-label="Bantuan kunci 2FA situs"
+                  aria-label={tr('hermes.cm.totp_help_aria')}
                   aria-expanded={showHelp}
                   aria-controls={`${uid}-totp-help`}
-                  title="Kunci rahasia (seed) TOTP milik situs tujuan, biasanya teks seperti JBSWY3DPEHPK3PXP atau tautan otpauth://. Dengan ini Hermes bisa mengisi kode 2FA situs secara otomatis. Kosongkan jika situs tidak memakai 2FA."
+                  title={tr('hermes.cm.totp_help_title')}
                   onClick={() => setShowHelp((h) => !h)}
                 >
                   ?
@@ -362,8 +366,7 @@ function ModalInner({
               </div>
               {showHelp && (
                 <p id={`${uid}-totp-help`} className="mt-1 rounded-lg bg-sunken p-2 text-[11px] text-fg-muted">
-                  Kunci rahasia (seed) TOTP milik situs tujuan — biasanya teks seperti <span className="font-mono">JBSWY3DPEHPK3PXP</span> atau tautan <span className="font-mono">otpauth://…</span> yang muncul saat
-                  mengaktifkan 2FA di situs itu. Dengan ini Hermes bisa mengisi kode 2FA situs otomatis. Bukan kode 6 digit dari authenticator portal ini.
+                  {tr('hermes.cm.help_a')} <span className="font-mono">JBSWY3DPEHPK3PXP</span> {tr('hermes.cm.help_b')} <span className="font-mono">otpauth://…</span> {tr('hermes.cm.help_c')}
                 </p>
               )}
               <input
@@ -373,7 +376,7 @@ function ModalInner({
                 autoComplete="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                placeholder="Kosongkan jika tidak ada"
+                placeholder={tr('hermes.cm.totp_ph')}
                 value={totpSecret}
                 onChange={(e) => setTotpSecret(e.target.value)}
               />
@@ -383,15 +386,15 @@ function ModalInner({
 
         {needUnlock && !createdId && (
           <div className="space-y-2 rounded-xl border border-line bg-sunken p-3">
-            <p className="text-xs font-semibold text-fg">Buka Bitwarden</p>
+            <p className="text-xs font-semibold text-fg">{tr('hermes.cm.unlock_bw')}</p>
             <div>
               <label className="label" htmlFor={`${uid}-master`}>
-                Master password Bitwarden
+                {tr('hermes.cm.master')}
               </label>
               <input id={`${uid}-master`} className="input" type="password" autoComplete="off" value={master} onChange={(e) => setMaster(e.target.value)} required />
             </div>
             <CodeInput id={`${uid}-code`} value={code} onChange={setCode} />
-            <p className="text-[11px] text-fg-muted">Setelah terbuka, simpan & bagikan berikutnya tidak meminta kode lagi selama Bitwarden tetap terbuka di sesi ini.</p>
+            <p className="text-[11px] text-fg-muted">{tr('hermes.cm.after_unlock')}</p>
           </div>
         )}
         {mode === 'hermes' && needCode && (
@@ -423,15 +426,15 @@ function ModalInner({
               }}
               disabled={!!busy && busy !== 'gen'}
             >
-              Kirim tanpa kredensial
+              {tr('hermes.cm.skip')}
             </button>
           ) : (
             <button type="button" className="btn-outline flex-1" onClick={close} disabled={!!busy && busy !== 'gen'}>
-              Batal
+              {tr('hermes.cm.cancel')}
             </button>
           )}
           <button type="submit" className="btn-primary flex-1" disabled={!valid || (!!busy && busy !== 'gen') || status === null}>
-            {onSkip ? 'Simpan & lanjutkan' : createdId ? 'Bagikan ke Hermes' : mode === 'hermes' ? 'Simpan di Hermes' : needUnlock ? 'Buka & simpan' : 'Simpan & bagikan'}
+            {onSkip ? tr('hermes.cm.b1') : createdId ? tr('hermes.cm.b2') : mode === 'hermes' ? tr('hermes.cm.b3') : needUnlock ? tr('hermes.cm.b4') : tr('hermes.cm.b5')}
           </button>
         </div>
       </form>

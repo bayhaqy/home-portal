@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { getItem, isUnlocked, listItems, validBwId } from '@/lib/bitwarden';
 import { vaultList, type VaultItem } from '@/lib/hermes-vault';
 import { listLinks, loginOrigins, revokeLink, shareItem, resyncItem, getLink, hermesKindFor } from '@/lib/vault-hermes';
@@ -59,14 +60,14 @@ export async function POST(req: NextRequest) {
   const body = await readJson(req);
   const action = typeof body.action === 'string' ? body.action : '';
   const id = typeof body.id === 'string' ? body.id : '';
-  if (!validBwId(id)) return NextResponse.json({ error: 'ID tidak valid' }, { status: 400 });
+  if (!validBwId(id)) return NextResponse.json({ error: reqT(req)('vault.err.bad_id') }, { status: 400 });
   try {
     if (action === 'origins') {
       const it = await getItem(id);
       return NextResponse.json({ origins: loginOrigins(it), kind: hermesKindFor(it), link: getLink(id) }, { headers: NO_STORE });
     }
     // Revoke (removal) keeps the TOTP step-up; share/resync only need the same-session unlock.
-    const step = action === 'revoke' ? requireStepUp(g.user) : requireWriteAuth(g.user);
+    const step = action === 'revoke' ? requireStepUp(req, g.user) : requireWriteAuth(req, g.user);
     if (step) return step;
     if (action === 'revoke') {
       const r = await revokeLink(id);
@@ -94,8 +95,8 @@ export async function POST(req: NextRequest) {
       );
       return NextResponse.json({ ok: true, link: r.link });
     }
-    return NextResponse.json({ error: 'Aksi tidak dikenal.' }, { status: 400 });
+    return NextResponse.json({ error: reqT(req)('vault.err.bad_action') }, { status: 400 });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }

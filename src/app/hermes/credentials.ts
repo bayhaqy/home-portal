@@ -11,6 +11,7 @@
 // Only metadata (site/origin) is ever extracted; nothing here touches secrets.
 import { asObj, tryJson, type Item, type ToolItem } from './lib';
 import { parseNeedMarkers } from './login-intent';
+import { ht } from './i18n-helper';
 
 export interface CredNeed {
   origin: string | null;
@@ -84,7 +85,7 @@ export function credNeedFromTool(item: ToolItem, ctxUrl: string | null): CredNee
 
   if (action === 'list' && res && res.success === true && Array.isArray(res.items)) {
     const items = res.items as unknown[];
-    if (items.length === 0) return { origin: ctxOrigin, reason: 'Vault Hermes belum berisi login tersimpan.' };
+    if (items.length === 0) return { origin: ctxOrigin, reason: ht('hermes.cr.empty') };
     if (ctxOrigin) {
       const host = hostOfOrigin(ctxOrigin).replace(/^www\./, '');
       const covered = items.some((x) => {
@@ -92,22 +93,22 @@ export function credNeedFromTool(item: ToolItem, ctxUrl: string | null): CredNee
         const origins = [o?.origin, ...(Array.isArray(o?.allowed_origins) ? (o.allowed_origins as unknown[]) : [])];
         return origins.some((v) => typeof v === 'string' && hostOfOrigin(originOf(v)).replace(/^www\./, '') === host);
       });
-      if (!covered) return { origin: ctxOrigin, reason: `Belum ada login tersimpan untuk ${host}.` };
+      if (!covered) return { origin: ctxOrigin, reason: ht('hermes.cr.none_host', { host }) };
     }
     return null;
   }
   if (errType === 'prompt_unavailable' || /cannot ask the user for a login/i.test(text)) {
-    return { origin: firstOrigin(err || text) ?? ctxOrigin, reason: 'Hermes perlu login untuk situs ini, tetapi tidak bisa menampilkan prompt sendiri lewat API.' };
+    return { origin: firstOrigin(err || text) ?? ctxOrigin, reason: ht('hermes.cr.no_prompt') };
   }
   if (/No vault item with handle/i.test(text)) {
-    return { origin: ctxOrigin, reason: 'Item vault yang dicari Hermes tidak ditemukan.' };
+    return { origin: ctxOrigin, reason: ht('hermes.cr.missing') };
   }
   if (errType === 'origin_mismatch' || /does not match the vault item's bound/i.test(text)) {
     const m = /current page origin \(([^)]+)\)/i.exec(text);
-    return { origin: originOf(m?.[1]) ?? ctxOrigin, reason: 'Login tersimpan tidak cocok dengan situs yang sedang dibuka.' };
+    return { origin: originOf(m?.[1]) ?? ctxOrigin, reason: ht('hermes.cr.mismatch') };
   }
   if (/has no bound origin/i.test(text)) {
-    return { origin: ctxOrigin, reason: 'Item vault belum terikat ke situs mana pun.' };
+    return { origin: ctxOrigin, reason: ht('hermes.cr.unbound') };
   }
   return null;
 }
@@ -124,14 +125,14 @@ export function credNeedFromText(text: string): CredNeed | null {
   if (!text || text.length > 20_000) return null;
   // Explicit marker requested by the portal policy (api/hermes/portal-policy.ts).
   const mk = parseNeedMarkers(text)[0];
-  if (mk) return { origin: mk.origin, name: mk.name || undefined, reason: 'Hermes membutuhkan login yang belum ada di vault.', marker: true };
+  if (mk) return { origin: mk.origin, name: mk.name || undefined, reason: ht('hermes.cr.marker'), marker: true };
   // Look sentence by sentence so "password" and the request verb are close together.
   const sentences = text.split(/[.?!ã€‚\n]+\s*/).slice(0, 80);
   for (const s of sentences) {
     if (!SECRET_WORD.test(s) || !ASK_NEAR.test(s) || DONE_WORD.test(s)) continue;
     // Ignore statements that a credential is already handled / should never be typed.
     if (/\b(jangan|never|tidak perlu|don't|do not|sudah tersimpan|already saved)\b/i.test(s)) continue;
-    return { origin: firstOrigin(s) ?? firstOrigin(text), reason: 'Hermes meminta kredensial.' };
+    return { origin: firstOrigin(s) ?? firstOrigin(text), reason: ht('hermes.cr.asked') };
   }
   return null;
 }

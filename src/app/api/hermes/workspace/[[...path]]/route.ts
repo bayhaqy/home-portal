@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard } from '@/lib/hermes';
 import { workspaceApi } from '@/lib/hermes-workspace';
 
@@ -13,11 +14,12 @@ type Ctx = { params: Promise<{ path?: string[] }> };
  * All logic lives in server/hermes-workspace-api.js; audit details carry ids/sizes only.
  */
 async function run(req: NextRequest, ctx: Ctx, mutating: boolean) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating });
   if (g.res) return g.res;
   const { path } = await ctx.params;
   const segments = (path ?? []).map((s) => s.slice(0, 40));
-  if (segments.length > 3) return NextResponse.json({ error: 'Tidak ditemukan' }, { status: 404 });
+  if (segments.length > 3) return NextResponse.json({ error: tr('hermes.api.not_found') }, { status: 404 });
   let body: unknown = undefined;
   if (mutating) body = await req.json().catch(() => ({}));
   const query: Record<string, string> = {};
@@ -29,7 +31,7 @@ async function run(req: NextRequest, ctx: Ctx, mutating: boolean) {
     if (out.audit && out.status < 400) hermesAudit(req, g.user, out.audit.action, out.audit.detail);
     return NextResponse.json(out.body, { status: out.status });
   } catch {
-    return NextResponse.json({ error: 'Terjadi kesalahan pada server' }, { status: 500 });
+    return NextResponse.json({ error: tr('hermes.api.server_error') }, { status: 500 });
   }
 }
 

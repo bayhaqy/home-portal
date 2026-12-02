@@ -1,3 +1,5 @@
+import { ht } from './i18n-helper';
+
 // Client helpers + types for /api/hermes/webapp/** — the portal's server-side bridge to the same Hermes
 // REST surface the browser Desktop (webapp.example.com) uses (cron jobs, skills, memory, usage, audio).
 export interface HermesJob {
@@ -40,6 +42,32 @@ export interface MemoryStatus {
   providers: { name: string; description?: string; available: boolean; configured: boolean; status?: string }[];
   builtin_files: Record<string, number>;
 }
+export interface MemoryFact {
+  id: number;
+  content: string;
+  category: string;
+  trust: number;
+  updated_at: string | null;
+}
+export interface MemoryFacts {
+  facts: MemoryFact[];
+  total: number;
+  categories: string[];
+}
+
+/** Holographic-memory CRUD (/api/hermes/memory). Errors carry the server's generic Indonesian message. */
+export async function hmem<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const res = await fetch(`/api/hermes/memory${path}`, {
+    method: init?.method ?? 'GET',
+    headers: init?.body !== undefined ? { 'content-type': 'application/json' } : undefined,
+    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    cache: 'no-store',
+  });
+  const j = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+  if (!res.ok) throw new HwError(res.status, (j && j.error) || ht('hermes.wa.req_fail'));
+  return j as T;
+}
+
 export interface UsageTotals {
   total_input: number;
   total_output: number;
@@ -91,7 +119,7 @@ export async function hw<T>(path: string, init?: { method?: string; body?: unkno
     cache: 'no-store',
   });
   const j = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new HwError(res.status, (j && j.error) || 'Permintaan gagal');
+  if (!res.ok) throw new HwError(res.status, (j && j.error) || ht('hermes.wa.req_fail'));
   return j as T;
 }
 
@@ -102,7 +130,7 @@ export function fmtWhen(v: string | number | null | undefined): string {
   if (v == null || v === '') return '-';
   const d = typeof v === 'number' ? new Date(v * 1000) : new Date(v);
   if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { ...WIB, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+  return d.toLocaleString(ht('hermes.loc'), { ...WIB, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace('.', ':');
 }
 
 export function jobTone(j: Pick<HermesJob, 'state' | 'enabled' | 'last_status'>): 'ok' | 'warn' | 'accent' | 'neutral' {
@@ -113,17 +141,17 @@ export function jobTone(j: Pick<HermesJob, 'state' | 'enabled' | 'last_status'>)
 }
 
 export function jobStateLabel(j: Pick<HermesJob, 'state' | 'enabled'>): string {
-  if (!j.enabled || j.state === 'paused') return 'Dijeda';
-  if (j.state === 'running') return 'Berjalan';
-  if (j.state === 'scheduled') return 'Terjadwal';
-  if (j.state === 'completed') return 'Selesai';
+  if (!j.enabled || j.state === 'paused') return ht('hermes.wa.paused');
+  if (j.state === 'running') return ht('hermes.wa.running');
+  if (j.state === 'scheduled') return ht('hermes.wa.scheduled');
+  if (j.state === 'completed') return ht('hermes.wa.completed');
   return j.state;
 }
 
 export function fmtNum(n: number | undefined | null): string {
   const v = Number(n ?? 0);
-  if (v >= 1e9) return `${(v / 1e9).toFixed(1)} M`;
-  if (v >= 1e6) return `${(v / 1e6).toFixed(1)} jt`;
-  if (v >= 1e3) return `${(v / 1e3).toFixed(1)} rb`;
+  if (v >= 1e9) return `${(v / 1e9).toFixed(1)} ${ht('hermes.fmt.b')}`;
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)} ${ht('hermes.fmt.m')}`;
+  if (v >= 1e3) return `${(v / 1e3).toFixed(1)} ${ht('hermes.fmt.k')}`;
   return String(Math.round(v));
 }

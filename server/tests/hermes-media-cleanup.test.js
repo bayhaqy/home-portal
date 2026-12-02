@@ -69,3 +69,12 @@ test('run: missing home is harmless', () => {
   const r = run(path.join(os.tmpdir(), 'hmc-does-not-exist'), { retentionDays: 1, browserHarness: false, dryRun: true });
   assert.equal(r.deleted, 0);
 });
+
+test('documents are served for download but never auto-deleted', () => {
+  const roots = require('../hermes-media-roots');
+  for (const ext of ['.docx', '.xlsx', '.pptx', '.zip', '.json']) {
+    assert.ok(roots.TYPES[ext], `${ext} is served`);
+    assert.ok(roots.DOWNLOAD_ONLY.has(ext), `${ext} is attachment-only`);
+  }
+  assert.ok(!roots.DOWNLOAD_ONLY.has('.png') && !roots.DOWNLOAD_ONLY.has('.pdf'));
+});

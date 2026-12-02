@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
         userId: user?.id ?? null,
         username: user?.username ?? (username || null),
         action: 'auth.login.locked',
-        detail: `${a.justLocked ? 'IP' : c.justLocked ? 'username+IP' : 'username'} locked for ${Math.ceil(tripped.retryAfterSeconds / 60)} minutes after repeated failed attempts`,
+        detail: `${a.justLocked ? 'IP' : c.justLocked ? 'username+IP' : 'username'} dikunci ${Math.ceil(tripped.retryAfterSeconds / 60)} menit setelah percobaan gagal berulang`,
         severity: 'warning',
         ...ctx,
       });
@@ -82,9 +82,9 @@ export async function POST(req: NextRequest) {
   if (captchaEnabled() && !isDirectLoopback(req.headers)) {
     const cr = await verifyCaptcha(body?.captchaToken, ctx.ip);
     if (cr === 'unavailable') {
-      logAudit({ username: username || null, action: 'security.captcha.unavailable', detail: 'Turnstile siteverify unreachable; sign-in continued (fail-open)', severity: 'warning', ...ctx });
+      logAudit({ username: username || null, action: 'security.captcha.unavailable', detail: 'Turnstile siteverify tidak terjangkau; login dilanjutkan (fail-open)', severity: 'warning', ...ctx });
     } else if (cr === 'invalid') {
-      logAudit({ username: username || null, action: 'security.captcha.failed', detail: 'CAPTCHA token invalid or empty', severity: 'warning', ...ctx });
+      logAudit({ username: username || null, action: 'security.captcha.failed', detail: 'token CAPTCHA tidak valid atau kosong', severity: 'warning', ...ctx });
       return NextResponse.json({ error: t('api.captcha_failed'), captchaFailed: true }, { status: 400 });
     }
   }
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     userId: user.id,
     username: user.username,
     action: 'auth.login',
-    detail: `role ${user.role}${user.mfa_enabled ? ', MFA' : ', NO MFA -> must enroll MFA (restricted session)'}`,
+    detail: `role ${user.role}${user.mfa_enabled ? ', MFA' : ', TANPA MFA -> wajib daftar MFA (sesi terbatas)'}`,
     severity: user.mfa_enabled ? 'info' : 'warning',
     ...ctx,
   });

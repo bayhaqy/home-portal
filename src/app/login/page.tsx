@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { brandName } from '@/lib/brand';
 import { getT } from '@/lib/i18n/server';
+import { brandName } from '@/lib/brand';
 import LoginClient from './LoginClient';
 
 export const dynamic = 'force-dynamic';

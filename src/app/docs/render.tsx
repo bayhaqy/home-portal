@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-// Minimal Markdown renderer for docs/en/GUIDE.md and docs/id/GUIDE.id.md (the only inputs). Supports:
+// Minimal Markdown renderer for the in-app guides (docs/en/GUIDE.md, docs/id/GUIDE.id.md). Supports:
 // "## Title {#id}", "### Sub", paragraphs, "-" and "1." lists, tables,
 // ``` code fences, "> **Label:** text" callouts, `code`, **bold**, [t](#a).
 
@@ -155,7 +155,7 @@ export function parseDocs(md: string): { title: string; intro: ReactNode[]; sect
                 <tr key={ri}>
                   {r.map((c, ci) => (
                     <td key={ci} className="px-3 py-2 align-top">
-                      {c === 'ya' || c === 'yes' ? <span className="badge-green">{c}</span> : c === 'tidak' || c === 'no' ? <span className="badge-gray">{c}</span> : inline(c, `td${k}-${ri}-${ci}`)}
+                      {c === 'ya' ? <span className="badge-green">ya</span> : c === 'tidak' ? <span className="badge-gray">tidak</span> : inline(c, `td${k}-${ri}-${ci}`)}
                     </td>
                   ))}
                 </tr>

@@ -201,6 +201,8 @@ export interface EquitySeries {
   changePct: number | null;
   periodLabel: string;
   sourceNote: string;
+  /** Structured data behind sourceNote so the UI can localise it (null = no baseline). */
+  sourceMeta: { days: number; totalPnl: number; baseline: number; baselineDay: string } | null;
   tradeCount: number;
 }
 
@@ -298,6 +300,7 @@ export function buildEquitySeries(trades: TradeEntry[], baseline: EquityBaseline
       baselineEquity !== null
         ? `Rekonstruksi dari trade_ledger.json (${days.length} hari trade, total ${totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(2)} USDT), dijangkar ke baseline harian ${baselineEquity.toFixed(2)} USDT (${baseline?.day ?? ""}). Asumsi: tidak ada deposit/penarikan di periode ini. Snapshot ekuitas mulai direkam ke equity_history.json untuk grafik harian ke depan.`
         : "Kumulatif P&L terealisasi dari trade_ledger.json - baseline harian tidak tersedia, jadi ini bukan ekuitas absolut.",
+    sourceMeta: baselineEquity !== null ? { days: days.length, totalPnl, baseline: baselineEquity, baselineDay: baseline?.day ?? "" } : null,
     tradeCount: trades.length,
   };
 }
