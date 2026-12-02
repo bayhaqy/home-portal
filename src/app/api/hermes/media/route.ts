@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -33,6 +34,15 @@ const TYPES = roots.TYPES;
 
 const MAX_BYTES = 200 * 1024 * 1024;
 
+const DOWNLOADS_EXT = new Set(['.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt', '.odt', '.ods', '.rtf', '.pdf', '.csv']);
+function downloadsRoot(): string | null {
+  try {
+    return fs.realpathSync.native(path.join(os.homedir(), 'Downloads'));
+  } catch {
+    return null;
+  }
+}
+
 const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p);
 
 const allowedRoots = () => roots.allowedRoots(hermesHome());
@@ -65,11 +75,11 @@ function resolveSafe(raw: string): { file: string; type: string; size: number } 
   // The extension must still hold after following links.
   if (TYPES[path.extname(real).toLowerCase()] !== type) return null;
   const r = norm(real);
-  const inside = allowedRoots().some((root) => {
-    const base = norm(root.endsWith(path.sep) ? root : root + path.sep);
-    return r.startsWith(base);
-  });
-  if (!inside) return null;
+  const within = (root: string) => r.startsWith(norm(root.endsWith(path.sep) ? root : root + path.sep));
+  // Documents the agent saved in the owner's Downloads folder (Office files, PDF, CSV only: never .txt/.json/.zip,
+  // which could be anything the owner keeps there).
+  const inDownloads = DOWNLOADS_EXT.has(path.extname(real).toLowerCase()) && downloadsRoot() !== null && within(downloadsRoot() as string);
+  if (!allowedRoots().some(within) && !inDownloads) return null;
   let st: fs.Stats;
   try {
     st = fs.statSync(real);
