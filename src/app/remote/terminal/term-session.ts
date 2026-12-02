@@ -1,5 +1,6 @@
 import type { Terminal as XTerm, ITheme } from '@xterm/xterm';
 import type { FitAddon as XFitAddon } from '@xterm/addon-fit';
+import type { MessageKey, TFn } from '@/lib/i18n/core';
 
 export type ShellId = 'powershell' | 'cmd' | 'pwsh' | 'bash' | 'sh';
 export type TabStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'exited';
@@ -35,6 +36,8 @@ export interface SessionDeps {
   onChange: (key: string, patch: Partial<TabState>) => void;
   /** Applies on-screen Ctrl/Alt latches to typed data. */
   transformInput: (data: string) => string;
+  /** Translator for messages shown in the terminal and in the error banner. */
+  t: TFn;
 }
 
 export const TERM_THEME: ITheme = {
@@ -67,16 +70,15 @@ const MAX_ATTEMPTS = 16; // ~6 min: covers the server's 5 min resume window
 const PING_MS = 25000;
 const MAX_SEND = 60 * 1024;
 
-const FATAL_MESSAGES: Record<string, string> = {
-  elevated_denied: 'Butuh peran admin dengan MFA aktif untuk tab administrator.',
-  elevated_unavailable:
-    'Mode administrator belum aktif — jalankan scripts/register-elevated-broker.ps1 sebagai administrator.',
-  limit: 'Batas tab terminal aktif tercapai. Tutup tab lain dulu.',
-  bad_shell: 'Shell tidak tersedia di PC ini.',
-  spawn_failed: 'Gagal menjalankan shell.',
-  session_expired: 'Sesi login berakhir. Silakan login ulang.',
-  taken_over: 'Tab ini dibuka di jendela/perangkat lain.',
-  bad_request: 'Pesan tidak valid.',
+const FATAL_MESSAGES: Record<string, MessageKey> = {
+  elevated_denied: 'terminal.err.elevated_denied',
+  elevated_unavailable: 'terminal.err.elevated_unavailable',
+  limit: 'terminal.err.limit',
+  bad_shell: 'terminal.err.bad_shell',
+  spawn_failed: 'terminal.err.spawn_failed',
+  session_expired: 'terminal.err.session_expired',
+  taken_over: 'terminal.err.taken_over',
+  bad_request: 'terminal.err.bad_request',
 };
 
 interface ServerMsg {
@@ -240,7 +242,7 @@ export class TermSession {
         this.attempts = 0;
         this.stopRetry = false;
         if (msg.expired === true) {
-          this.term.write('\r\n\x1b[33m[Sesi sebelumnya sudah berakhir — sesi baru dimulai]\x1b[0m\r\n');
+          this.term.write(`\r\n\x1b[33m${this.deps.t('terminal.prev_expired')}\x1b[0m\r\n`);
         }
         this.set({ id, status: 'connected', error: null });
         this.lastCols = 0;
@@ -260,7 +262,7 @@ export class TermSession {
         break;
       case 'exit': {
         const code = typeof msg.code === 'number' ? msg.code : '?';
-        this.term.write(`\r\n\x1b[90m[Proses selesai (kode ${code}) — tekan "Mulai ulang"]\x1b[0m\r\n`);
+        this.term.write(`\r\n\x1b[90m${this.deps.t('terminal.proc_exit', { code })}\x1b[0m\r\n`);
         this.stopRetry = true;
         this.set({ id: null, status: 'exited' });
         break;
@@ -268,7 +270,11 @@ export class TermSession {
       case 'error': {
         const code = typeof msg.code === 'string' ? msg.code : 'error';
         const message =
-          FATAL_MESSAGES[code] ?? (typeof msg.message === 'string' ? msg.message : 'Terjadi kesalahan.');
+          FATAL_MESSAGES[code]
+            ? this.deps.t(FATAL_MESSAGES[code])
+            : typeof msg.message === 'string'
+              ? msg.message
+              : this.deps.t('terminal.err.generic');
         this.stopRetry = true;
         if (code === 'session_expired' || code === 'elevated_denied') this.meta.id = null;
         this.set({ status: 'disconnected', error: { code, message }, id: this.meta.id });

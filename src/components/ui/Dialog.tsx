@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useT } from '@/lib/i18n/client';
 import { cn } from './cn';
 import { IconButton } from './Button';
 import { IconX } from './icons';
@@ -28,6 +29,7 @@ export interface DialogProps {
  * backdrop click closes; on phones it becomes a bottom sheet that can be dragged down to dismiss.
  */
 export function Dialog({ open = true, onClose, title, description, variant = 'sheet', size = 'md', bare, ariaLabel, dismissable = true, footer, children, className }: DialogProps) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement | null>(null);
   const closeRef = useRef(onClose);
   // eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour
@@ -116,7 +118,7 @@ export function Dialog({ open = true, onClose, title, description, variant = 'sh
               )}
               {description && <p className="mt-1 text-sm text-pretty text-fg-muted">{description}</p>}
             </div>
-            <IconButton aria-label="Tutup" icon={<IconX />} size="sm" onClick={onClose} disabled={!dismissable} tooltip={false} className="-mt-1 -mr-2" />
+            <IconButton aria-label={t('misc.close')} icon={<IconX />} size="sm" onClick={onClose} disabled={!dismissable} tooltip={false} className="-mt-1 -mr-2" />
           </header>
         )}
         <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', !bare && 'px-5 pb-5')}>{children}</div>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import {
   gatewayDown,
   hermesAudit,
@@ -46,31 +47,32 @@ const DETACHED_MAX_MS = 45 * 60 * 1000;
  * POST /api/hermes/runs/:run/stop.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating: true });
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validSessionId(id)) return NextResponse.json({ error: 'ID sesi tidak valid' }, { status: 400 });
+  if (!validSessionId(id)) return NextResponse.json({ error: tr('hermes.api.bad_session_id') }, { status: 400 });
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const message = typeof body?.message === 'string' ? body.message : '';
   const imagesRaw = Array.isArray(body?.images) ? (body.images as unknown[]) : [];
   if (imagesRaw.length > MAX_IMAGES) {
-    return NextResponse.json({ error: `Maksimal ${MAX_IMAGES} gambar per pesan` }, { status: 400 });
+    return NextResponse.json({ error: tr('hermes.api.max_images', { n: MAX_IMAGES }) }, { status: 400 });
   }
   const images: string[] = [];
   let imageBytes = 0;
   for (const im of imagesRaw) {
     if (typeof im !== 'string' || !IMAGE_RE.test(im)) {
-      return NextResponse.json({ error: 'Format gambar tidak didukung (PNG/JPEG/WebP/GIF)' }, { status: 400 });
+      return NextResponse.json({ error: tr('hermes.api.bad_image') }, { status: 400 });
     }
     imageBytes += im.length;
     images.push(im);
   }
   if (imageBytes > MAX_IMAGE_BYTES_TOTAL) {
-    return NextResponse.json({ error: 'Total ukuran gambar terlalu besar (maks. ±5 MB)' }, { status: 400 });
+    return NextResponse.json({ error: tr('hermes.api.images_big') }, { status: 400 });
   }
-  if (!message.trim() && images.length === 0) return NextResponse.json({ error: 'Pesan kosong' }, { status: 400 });
+  if (!message.trim() && images.length === 0) return NextResponse.json({ error: tr('hermes.api.empty_message') }, { status: 400 });
   if (message.length > MAX_MESSAGE) {
-    return NextResponse.json({ error: `Pesan terlalu panjang (maks. ${MAX_MESSAGE} karakter)` }, { status: 400 });
+    return NextResponse.json({ error: tr('hermes.api.too_long', { n: MAX_MESSAGE }) }, { status: 400 });
   }
   const model = typeof body?.model === 'string' && MODEL_RE.test(body.model) ? body.model : '';
   const provider = typeof body?.provider === 'string' && PROVIDER_RE.test(body.provider) ? body.provider : '';

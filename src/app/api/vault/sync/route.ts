@@ -13,6 +13,6 @@ export async function POST(req: NextRequest) {
     await syncVault();
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }

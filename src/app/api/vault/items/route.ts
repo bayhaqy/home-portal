@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { createItem, itemTemplate, listItems, toMeta } from '@/lib/bitwarden';
 import { listLinks } from '@/lib/vault-hermes';
 import { NO_STORE, auditName, bwErrorResponse, readJson, requireWriteAuth, vaultAudit, vaultGuard } from '../_shared';
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
       { headers: NO_STORE },
     );
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }
 
@@ -35,12 +36,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const g = vaultGuard(req, { mutating: true });
   if (g.res) return g.res;
-  const step = requireWriteAuth(g.user);
+  const step = requireWriteAuth(req, g.user);
   if (step) return step;
   const body = await readJson(req);
   try {
     const { folders } = await listItems();
-    const patch = parsePatch(body, folders, true);
+    const patch = parsePatch(body, folders, true, reqT(req));
     if (typeof patch === 'string') return NextResponse.json({ error: patch }, { status: 400 });
     const obj = await itemTemplate();
     // Overwrite every template sample value.
@@ -70,6 +71,6 @@ export async function POST(req: NextRequest) {
     vaultAudit(req, g.user, 'vault.create', `name="${auditName(created.name)}" type=${patch.type}`);
     return NextResponse.json({ id: created.id }, { status: 201 });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }

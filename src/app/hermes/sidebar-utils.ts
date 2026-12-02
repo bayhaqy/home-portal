@@ -1,6 +1,8 @@
 // Pure helpers for SessionSidebar (kept separate so they can be unit-tested with plain node).
 import type { SidebarSession } from '@/lib/hermes-run-types';
 
+import { ht } from './i18n-helper';
+
 export type SidebarGroupLabel = 'Disematkan' | 'Hari ini' | 'Kemarin' | '7 hari terakhir' | 'Lebih lama' | 'Arsip';
 const ORDER: SidebarGroupLabel[] = ['Disematkan', 'Hari ini', 'Kemarin', '7 hari terakhir', 'Lebih lama', 'Arsip'];
 const TZ = 'Asia/Jakarta';
@@ -59,9 +61,9 @@ export function filterSessions(list: SidebarSession[], q: string): SidebarSessio
 export function relTimeMs(ms: number, now = Date.now()): string {
   if (!ms) return '';
   const diff = (now - ms) / 1000;
-  if (diff < 45) return 'baru saja';
-  if (diff < 3600) return `${Math.max(1, Math.floor(diff / 60))} mnt lalu`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
-  if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} hari lalu`;
-  return new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: TZ });
+  if (diff < 45) return ht('hermes.rel.now');
+  if (diff < 3600) return ht('hermes.rel.min', { n: Math.max(1, Math.floor(diff / 60)) });
+  if (diff < 86400) return ht('hermes.rel.hour', { n: Math.floor(diff / 3600) });
+  if (diff < 7 * 86400) return ht('hermes.rel.day', { n: Math.floor(diff / 86400) });
+  return new Date(ms).toLocaleDateString(ht('hermes.loc'), { day: 'numeric', month: 'short', timeZone: TZ });
 }

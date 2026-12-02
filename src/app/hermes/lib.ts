@@ -1,4 +1,5 @@
 // Shared types + pure helpers for the Hermes chat UI (client-side only).
+import { ht } from './i18n-helper';
 
 export interface Session {
   id: string;
@@ -225,16 +226,16 @@ export function relTime(tsSec?: number | null): string {
   if (!tsSec) return '';
   const d = new Date(tsSec * 1000);
   const diff = (Date.now() - d.getTime()) / 1000;
-  if (diff < 45) return 'baru saja';
-  if (diff < 3600) return `${Math.max(1, Math.floor(diff / 60))} mnt lalu`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} jam lalu`;
-  if (diff < 7 * 86400) return `${Math.floor(diff / 86400)} hari lalu`;
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: TZ });
+  if (diff < 45) return ht('hermes.rel.now');
+  if (diff < 3600) return ht('hermes.rel.min', { n: Math.max(1, Math.floor(diff / 60)) });
+  if (diff < 86400) return ht('hermes.rel.hour', { n: Math.floor(diff / 3600) });
+  if (diff < 7 * 86400) return ht('hermes.rel.day', { n: Math.floor(diff / 86400) });
+  return d.toLocaleDateString(ht('hermes.loc'), { day: 'numeric', month: 'short', timeZone: TZ });
 }
 
 export function absTime(tsSec?: number | null): string {
   if (!tsSec) return '';
-  return new Date(tsSec * 1000).toLocaleString('id-ID', {
+  return new Date(tsSec * 1000).toLocaleString(ht('hermes.loc'), {
     timeZone: TZ,
     day: 'numeric',
     month: 'short',

@@ -88,6 +88,8 @@ P.camera = (
   </>
 );
 
+P.power = <path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" />;
+
 const BY_HREF: Record<string, string> = {
   '/': 'home',
   '/remote/terminal': 'terminal',
@@ -97,6 +99,7 @@ const BY_HREF: Record<string, string> = {
   '/camera': 'camera',
   '/docs': 'book',
   '/trading': 'trading',
+  '/power': 'power',
   '/applications': 'apps',
   '/audit': 'audit',
   '/users': 'users',

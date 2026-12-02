@@ -32,9 +32,9 @@ import {
 import { isActive, type RunStatus, type SendMode, type StartRunResponse } from '@/lib/hermes-run-types';
 import { ChatActionsContext, type ChatActions } from './actions';
 import ChatItems from './ChatItems';
-import Composer, { type OutgoingMessage, type QueuedChip } from './Composer';
+import Composer, { type OutgoingMessage, type QueuedChip, type SlashCommand } from './Composer';
 import CredentialModal, { type SavedCredential } from './CredentialModal';
-import EffortPicker, { effortApi, effortLabel, readEffort, EFFORT_KEY, type EffortChoice } from './EffortPicker';
+import EffortPicker, { EFFORTS, effortApi, effortLabel, readEffort, EFFORT_KEY, type EffortChoice } from './EffortPicker';
 import HermesHeader from './HermesHeader';
 import HermesToasts from './HermesToasts';
 import ModelPicker, { type ModelChoice, type ModelsData } from './ModelPicker';
@@ -56,6 +56,8 @@ import { useHermesFeed, useRunNotifications } from './useHermesFeed';
 import { useSessionRuns } from './useSessionRuns';
 import { toSidebar, useSessions } from './useSessions';
 import { VoiceButton, VoiceMode, useVoiceShortcut } from './voice';
+import { useLocale, useT } from '@/lib/i18n/client';
+import { ht, setHelperLocale } from './i18n-helper';
 
 interface CredModalState {
   origin: string | null;
@@ -84,6 +86,8 @@ const TAB_ICON: Record<string, React.ReactNode> = {
 };
 
 export default function HermesClient({ username, mfaEnabled }: { username: string; mfaEnabled: boolean }) {
+  const tr = useT();
+  setHelperLocale(useLocale());
   const [gateway, setGateway] = useState<{ ok: boolean; reason?: string } | null>(null);
   const [current, setCurrent] = useState<Session | null>(null);
   const [history, setHistory] = useState<Item[]>([]);
@@ -144,7 +148,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   const runs = useSessionRuns(current?.id ?? null, feed.runs, {
     onTerminal: (v) => terminalRef.current(v),
     onToolStarted: (n) => toolStartedRef.current(n),
-    onAuthLost: () => setNotices((p) => [...p, { kind: 'notice', key: nk(), text: 'Sesi login portal berakhir. Muat ulang halaman dan masuk lagi — tugas Hermes tetap berjalan.', tone: 'error' }]),
+    onAuthLost: () => setNotices((p) => [...p, { kind: 'notice', key: nk(), text: ht('hermes.c.auth_lost'), tone: 'error' }]),
   });
   const views = runs.views;
   const activeRun = pickActive(views);
@@ -218,6 +222,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   const chooseModel = (c: ModelChoice | null) => {
     setModelChoice(c);
     lsSet(LS.model, c ? JSON.stringify(c) : null);
+    if (c && /muse/i.test(`${c.provider} ${c.model}`)) setNotices((p) => [...p, { kind: 'notice', key: nk(), text: ht('hermes.c.muse_note'), tone: 'info' }]);
   };
   const chooseEffort = (e: EffortChoice) => {
     setEffort(e);
@@ -254,14 +259,14 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
       const res = await fetch(`/api/hermes/models${refresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
       const d = (await res.json().catch(() => ({}))) as ModelsData & { error?: string };
       if (!res.ok || !d.providers) {
-        setModelsError(d.error ?? 'Daftar model tidak tersedia.');
+        setModelsError(d.error ?? ht('hermes.c.models_unavailable'));
         return null;
       }
       modelsRef.current = d;
       setModels(d);
       return d;
     } catch {
-      setModelsError('Daftar model tidak tersedia.');
+      setModelsError(ht('hermes.c.models_unavailable'));
       return null;
     } finally {
       setModelsLoading(false);
@@ -275,7 +280,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
         const d = (await res.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
         setGateway({ ok: d.ok === true, reason: d.reason });
       } catch {
-        setGateway({ ok: false, reason: 'Portal tidak dapat menghubungi server.' });
+        setGateway({ ok: false, reason: ht('hermes.c.portal_unreachable') });
       }
     })();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: React Compiler rule; fixing would alter runtime behaviour
@@ -286,7 +291,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   const fetchHistory = useCallback(async (s: Session): Promise<Item[]> => {
     const res = await fetch(`/api/hermes/sessions/${encodeURIComponent(s.id)}/messages`, { cache: 'no-store' });
     const d = (await res.json().catch(() => ({}))) as { data?: RawMessage[]; error?: string };
-    if (!res.ok) throw Object.assign(new Error(d.error ?? 'Gagal memuat riwayat.'), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(d.error ?? ht('hermes.c.history_fail')), { status: res.status });
     return historyToItems(d.data ?? [], s.model);
   }, []);
 
@@ -330,14 +335,14 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
         if (my === histReq.current) setHistory(h);
       } catch (e) {
         if (my === histReq.current) {
-          const msg = e instanceof Error ? e.message : 'Gagal memuat riwayat.';
+          const msg = e instanceof Error ? e.message : ht('hermes.c.history_fail');
           const stale = (e as { status?: number }).status === 404 || /not found|tidak ditemukan/i.test(msg);
           if (stale) {
             // deleted / unknown id (old bookmark or stale last-session): fall back to a fresh chat
             currentRef.current = null;
             setCurrent(null);
             lsSet(LS_LAST, null);
-            setNotices([{ kind: 'notice', key: nk(), text: 'Sesi yang dibuka tidak ditemukan (mungkin sudah dihapus). Memulai chat baru.', tone: 'info' }]);
+            setNotices([{ kind: 'notice', key: nk(), text: ht('hermes.c.session_gone'), tone: 'info' }]);
           } else setNotices([{ kind: 'notice', key: nk(), text: msg, tone: 'error' }]);
         }
       } finally {
@@ -359,7 +364,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
       await openSession(r.sessionId);
       void wsHook.refresh();
     } catch (e) {
-      setMainError(e instanceof Error ? e.message : 'Gagal membuka Main');
+      setMainError(e instanceof Error ? e.message : ht('hermes.c.main_fail'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSession]);
@@ -369,16 +374,16 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     if (!currentRef.current) {
       try {
         const stamp = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        let r = await postJson('/api/hermes/sessions', { title: `Percakapan suara · ${stamp}` });
-        if (!r.ok) r = await postJson('/api/hermes/sessions', { title: `Percakapan suara · ${stamp} · ${Math.random().toString(36).slice(2, 6)}` });
+        let r = await postJson('/api/hermes/sessions', { title: `${ht('hermes.c.voice_title')} · ${stamp}` });
+        if (!r.ok) r = await postJson('/api/hermes/sessions', { title: `${ht('hermes.c.voice_title')} · ${stamp} · ${Math.random().toString(36).slice(2, 6)}` });
         const sNew = (r.data.session ?? null) as Session | null;
-        if (!r.ok || !sNew) throw new Error('Gagal membuat sesi');
+        if (!r.ok || !sNew) throw new Error(ht('hermes.c.session_create_fail'));
         currentRef.current = sNew;
         setCurrent(sNew);
         void sessRef.current.load();
       } catch (e) {
         // eslint-disable-next-line react-hooks/immutability -- intentional: React Compiler rule; fixing would alter runtime behaviour
-        addNotice(e instanceof Error ? e.message : 'Gagal membuka Mode Suara.', 'error');
+        addNotice(e instanceof Error ? e.message : ht('hermes.c.voice_open_fail'), 'error');
         return;
       }
     }
@@ -388,6 +393,8 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
 
   const newChat = useCallback(() => {
     lsSet(LS_NEW, '1');
+    setModelChoice(null);
+    lsSet(LS.model, null);
     resetConversation();
     currentRef.current = null;
     setCurrent(null);
@@ -612,7 +619,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     if (!activeRun) return;
     const t = activeRun.status;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: React Compiler rule; fixing would alter runtime behaviour
-    setLiveMsg(t === 'waiting_approval' ? 'Hermes menunggu persetujuan Anda.' : t === 'waiting_input' ? 'Hermes butuh input Anda.' : t === 'queued' ? 'Pesan antre di Hermes.' : 'Hermes sedang bekerja.');
+    setLiveMsg(t === 'waiting_approval' ? ht('hermes.c.live.approval') : t === 'waiting_input' ? ht('hermes.c.live.input') : t === 'queued' ? ht('hermes.c.live.queued') : ht('hermes.c.live.working'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusKey]);
   const lastTerminal = useRef<string>('');
@@ -620,7 +627,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     const done = [...views].reverse().find((v) => !isActive(v.status) && v.status !== 'unknown');
     if (!done || lastTerminal.current === done.runId) return;
     lastTerminal.current = done.runId;
-    setLiveMsg(done.status === 'completed' ? 'Jawaban Hermes selesai.' : done.status === 'failed' ? 'Tugas Hermes gagal.' : 'Tugas dihentikan.');
+    setLiveMsg(done.status === 'completed' ? ht('hermes.c.live.done') : done.status === 'failed' ? ht('hermes.c.live.failed') : ht('hermes.c.live.stopped'));
   }, [views]);
 
   // ------------------------------------------------------------ auto scroll
@@ -662,7 +669,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
           r = await postJson('/api/hermes/sessions', { title: `${base} · ${stamp} · ${Math.random().toString(36).slice(2, 6)}` });
         }
         const s = (r.data.session ?? null) as Session | null;
-        if (!r.ok || !s) throw new Error(typeof r.data.error === 'string' ? r.data.error : 'Gagal membuat sesi');
+        if (!r.ok || !s) throw new Error(typeof r.data.error === 'string' ? r.data.error : ht('hermes.c.session_create_fail'));
         session = s;
         currentRef.current = s;
         setCurrent(s);
@@ -696,22 +703,22 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
         const ra = Number(res.headers.get('retry-after'));
         const msg =
           res.status === 429
-            ? `Hermes sedang penuh (terlalu banyak tugas bersamaan).${ra > 0 ? ` Coba lagi sekitar ${ra} detik lagi.` : ' Coba lagi sebentar lagi.'}`
+            ? `${ht('hermes.c.busy_full')} ${ra > 0 ? ht('hermes.c.retry_in', { n: ra }) : ht('hermes.c.retry_soon')}`
             : res.status === 409
               ? typeof res.data.error === 'string'
                 ? res.data.error
-                : 'Sesi sedang sibuk. Pilih "Antrekan" atau "Hentikan & kirim".'
+                : ht('hermes.c.session_busy')
               : res.status === 404
-                ? 'Sesi tidak ditemukan di Hermes. Mulai chat baru.'
+                ? ht('hermes.c.session_404')
                 : typeof res.data.error === 'string'
                   ? res.data.error
-                  : `Gagal mengirim (HTTP ${res.status}).`;
+                  : ht('hermes.c.send_http', { status: res.status });
         throw new Error(msg);
       }
       const out = res.data as unknown as StartRunResponse;
       if (out.mode === 'steer') {
         // Delivered into the running turn; the run.steered event renders the confirmation.
-        addNotice('Pesan disisipkan ke tugas yang berjalan — Hermes akan membacanya di langkah berikutnya.', 'info');
+        addNotice(ht('hermes.c.steered'), 'info');
         return;
       }
       runs.register({
@@ -724,35 +731,35 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
         userFiles: m.files.length ? m.files : undefined,
         startedAt: Date.now(),
       });
-      if (out.mode === 'queue') addNotice('Pesan diantrekan — akan dijalankan setelah tugas saat ini selesai.', 'info');
+      if (out.mode === 'queue') addNotice(ht('hermes.c.queued'), 'info');
       void sess.load();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Gagal mengirim.';
+      const msg = e instanceof Error ? e.message : ht('hermes.c.send_fail');
       addNotice(msg, 'error');
-      setLiveMsg(`Gagal: ${msg}`);
+      setLiveMsg(ht('hermes.c.failed_msg', { msg }));
       setInput((cur) => cur || m.display);
-      if (m.images.length || m.files.length) addNotice('Lampiran perlu dipilih ulang.', 'info');
+      if (m.images.length || m.files.length) addNotice(ht('hermes.c.reattach'), 'info');
     }
   };
 
   const stopRun = (runId: string) => {
     void runs.stop(runId).then((r) => {
-      if (!r.ok) addNotice(r.error ?? 'Gagal menghentikan.', 'error');
+      if (!r.ok) addNotice(r.error ?? ht('hermes.c.stop_fail'), 'error');
     });
   };
 
   const answerApproval = async (_key: string, runId: string, choice: string, requestId?: string): Promise<boolean> => {
     if (!requestId) {
-      addNotice('Permintaan persetujuan tidak punya ID — buka ulang sesi ini.', 'error');
+      addNotice(ht('hermes.c.no_approval_id'), 'error');
       return false;
     }
     const r = await runs.approve(runId, requestId, choice);
-    if (!r.ok) addNotice(r.error ?? 'Gagal mengirim jawaban.', 'error');
+    if (!r.ok) addNotice(r.error ?? ht('hermes.c.answer_fail'), 'error');
     return r.ok;
   };
   const answerClarifyCard = async (runId: string, requestId: string, answer: string): Promise<boolean> => {
     const r = await runs.clarify(runId, requestId, answer);
-    if (!r.ok) addNotice(r.error ?? 'Gagal mengirim jawaban.', 'error');
+    if (!r.ok) addNotice(r.error ?? ht('hermes.c.answer_fail'), 'error');
     return r.ok;
   };
 
@@ -769,39 +776,37 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   };
 
   /**
-   * Composer / edit send. A login request ("login ke canva") is checked against the vaults first;
-   * with no saved login the secure credential form opens and the message waits for
-   * "Simpan & lanjutkan" or "Kirim tanpa kredensial". The composer itself stays usable throughout.
+   * Composer / edit send. Browser first: the agent opens the site itself and only when a login wall appears does
+   * it reply with the NEED_CREDENTIAL marker (CredentialNeedCard). No vault pre-check before sending.
    */
   const submitWithCheck = async (m: OutgoingMessage, mode: SendMode) => {
     if (readOnly || credModal?.pending) return;
-    const intent = detectLoginIntent(m.display || m.text);
-    if (!intent || skippedSitesRef.current.has(intent.key)) {
-      void sendMessage(m, mode);
-      return;
-    }
-    const siteLabel = intent.origin ? hostOf(intent.origin).replace(/^www\./, '') : intent.hint;
-    setCredChecking(siteLabel);
-    const r = await checkCredential(intent.origin ?? intent.hint);
-    setCredChecking(null);
-    if (!r || r.found) {
-      void sendMessage(m, mode);
-      return;
-    }
-    const bw = r.bitwarden;
-    const intro =
-      bw.match && !bw.shared
-        ? `Login ${siteLabel} ada di Bitwarden tetapi belum dibagikan ke Hermes. Bagikan dari tab Vault, simpan login di sini, atau kirim tanpa kredensial.`
-        : bw.status === 'locked'
-          ? `Belum ada login ${siteLabel} di vault Hermes, dan Bitwarden sedang terkunci. Buka Bitwarden di bawah untuk menyimpan, atau simpan hanya di Hermes.`
-          : `Belum ada login tersimpan untuk ${siteLabel}. Simpan dulu agar Hermes bisa login otomatis di browser yang bisa Anda pantau dan ambil alih.`;
-    setCredModal({ origin: intent.origin, name: intent.origin ? undefined : intent.hint, intro, pending: m, pendingMode: mode, siteKey: intent.key });
+    void sendMessage(m, mode);
   };
-  const editResend = (text: string) => void submitWithCheck({ text, display: text, images: [], files: [] }, runActive ? 'queue' : 'auto');
+  const [pendingEdit, setPendingEdit] = useState<{ sessionId: string; text: string } | null>(null);
+  const editResend = async (text: string, key: string) => {
+    const send = (m: string) => void submitWithCheck({ text: m, display: m, images: [], files: [] }, runActive ? 'queue' : 'auto');
+    if (key === lastUserItem?.key || !current) return send(text);
+    // Earlier message: branch the session just before it (later turns stay in the original), then send the edit there.
+    const mid = Number(/^h(\d+)$/.exec(key)?.[1]);
+    if (!mid) return send(text);
+    const child = await sess.fork(current.id, mid);
+    if (!child) return addNotice(ht('hermes.c.send_fail'), 'error');
+    setPendingEdit({ sessionId: child, text });
+    await openSession(child);
+  };
+  useEffect(() => {
+    if (!pendingEdit || current?.id !== pendingEdit.sessionId) return;
+    const { text } = pendingEdit;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot hand-off after the branch session opened
+    setPendingEdit(null);
+    void submitWithCheck({ text, display: text, images: [], files: [] }, 'auto');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingEdit, current?.id]);
 
   // ------------------------------------------------------------ session actions (sidebar / header)
   const renameSession = async (id: string, title: string) => {
-    if (!title.trim()) throw new Error('Judul wajib diisi.');
+    if (!title.trim()) throw new Error(ht('hermes.c.title_required'));
     await sess.rename(id, title);
     setCurrent((c) => (c && c.id === id ? { ...c, title: title.trim() } : c));
   };
@@ -827,7 +832,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     });
     if (dirty) writeLocks(locks);
     unhide(ids);
-    if (failed.length) toast.error(failed.length === 1 ? 'Gagal menghapus percakapan.' : `Gagal menghapus ${failed.length} percakapan.`, 'Percakapan dikembalikan ke daftar.');
+    if (failed.length) toast.error(failed.length === 1 ? ht('hermes.c.del_fail1') : ht('hermes.c.del_failn', { n: failed.length }), ht('hermes.c.del_restored'));
   };
   const deleteSessions = (ids: string[]) => {
     const list = ids.filter((id) => id !== wsStatus?.mainSessionId);
@@ -843,16 +848,16 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     toast.show(
       {
         tone: 'info',
-        title: list.length === 1 ? 'Percakapan dihapus' : `${list.length} percakapan dihapus`,
+        title: list.length === 1 ? ht('hermes.c.deleted1') : ht('hermes.c.deletedn', { n: list.length }),
         action: {
-          label: 'Urungkan',
+          label: ht('hermes.c.undo'),
           onClick: () => {
             const p = pendingDel.current.get(key);
             if (!p) return;
             clearTimeout(p.timer);
             pendingDel.current.delete(key);
             unhide(p.ids);
-            toast.ok(p.ids.length === 1 ? 'Penghapusan dibatalkan' : `${p.ids.length} percakapan dipulihkan`);
+            toast.ok(p.ids.length === 1 ? ht('hermes.c.del_cancelled') : ht('hermes.c.restoredn', { n: p.ids.length }));
           },
         },
       },
@@ -901,7 +906,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     if (!v || !v.pendingSteer || readOnly || v.sessionId !== current?.id) return;
     autoSteerSent.current.add(v.runId);
     const text = v.pendingSteer;
-    addNotice('Arahan yang belum sempat dibaca dikirim otomatis sebagai pesan lanjutan.', 'info');
+    addNotice(ht('hermes.c.steer_resent'), 'info');
     void sendRef.current({ text, display: text, images: [], files: [] }, 'auto');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [views, current?.id, readOnly]);
@@ -912,7 +917,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
       const r = views.find((v) => v.status === 'running');
       if (r) {
         const res = await runs.steer(r.runId, `${steerPrefix}${text}`);
-        addNotice(res.ok ? 'Disampaikan ke Hermes yang sedang berjalan.' : (res.error ?? 'Gagal menyampaikan.'), res.ok ? 'info' : 'error');
+        addNotice(res.ok ? ht('hermes.c.steer_ok') : (res.error ?? ht('hermes.c.steer_fail')), res.ok ? 'info' : 'error');
         return;
       }
       if (currentRef.current && currentRef.current.source && currentRef.current.source !== 'api_server') return;
@@ -926,7 +931,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
       const v = views.find((x) => x.pendingClarify);
       if (v?.pendingClarify) {
         void runs.clarify(v.runId, v.pendingClarify.requestId, text).then((r) => {
-          if (!r.ok) addNotice(r.error ?? 'Gagal mengirim jawaban.', 'error');
+          if (!r.ok) addNotice(r.error ?? ht('hermes.c.answer_fail'), 'error');
         });
         return;
       }
@@ -938,8 +943,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   const onCredentialSaved = (c: SavedCredential, st: CredModalState) => {
     setCredModal(null);
     if (st.key) setResolvedCreds((s) => new Set([...s, st.key as string]));
-    const where = c.where === 'bitwarden' ? 'Bitwarden dan vault Hermes' : 'vault Hermes';
-    addNotice(`Kredensial "${c.name}" untuk ${c.origin} tersimpan di ${where}.`, 'info');
+    addNotice(ht(c.where === 'bitwarden' ? 'hermes.c.cred_saved_bw' : 'hermes.c.cred_saved', { name: c.name, origin: c.origin }), 'info');
     if (st.pending) {
       void sendMessage(st.pending, st.pendingMode ?? 'auto');
       return;
@@ -956,7 +960,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
     setCredModal(null);
     if (!st.pending) return;
     setInput((cur) => cur || st.pending?.display || '');
-    if (st.pending.images.length || st.pending.files.length) addNotice('Pesan belum dikirim. Lampiran perlu dipilih ulang.', 'info');
+    if (st.pending.images.length || st.pending.files.length) addNotice(ht('hermes.c.unsent'), 'info');
     setTimeout(() => textareaRef.current?.focus(), 0);
   };
 
@@ -992,7 +996,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
               origin: mk.origin,
               key: it.key,
               name: mk.name || undefined,
-              intro: `Hermes membutuhkan login${host ? ` untuk ${host}` : ''} yang belum ada di vault. Simpan di sini — nilainya tidak masuk ke chat.`,
+              intro: ht('hermes.c.cred.need', { forhost: host ? ht('hermes.c.for_host', { host }) : '' }),
             },
       );
     })();
@@ -1013,8 +1017,10 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
 
   const shownModel = modelChoice?.model ?? current?.model ?? models?.current.model ?? '';
   const modelTooltip = modelChoice
-    ? `Model dipilih manual: ${modelChoice.provider} · ${modelChoice.model}`
-    : `Model ${current?.model ? `sesi ini: ${current.model}` : `bawaan: ${models?.current.provider ?? ''} · ${models?.current.model ?? '-'}`}. Bawaan diatur di config.yaml Hermes (model.default); pilih model lain di kotak pesan.`;
+    ? tr('hermes.c.model_manual', { provider: modelChoice.provider, model: modelChoice.model })
+    : current?.model
+      ? tr('hermes.c.model_session', { model: current.model })
+      : tr('hermes.c.model_default', { provider: models?.current.provider ?? '', model: models?.current.model ?? '-' });
 
   const lastItem = items[items.length - 1];
   const showRetry = !runActive && !readOnly && !!lastUserItem && !!lastItem && lastItem.kind === 'notice' && lastItem.tone === 'error';
@@ -1026,7 +1032,7 @@ export default function HermesClient({ username, mfaEnabled }: { username: strin
   const planTodos = [...views].reverse().find((v) => v.todos.length)?.todos ?? [];
   const planAgents = [...views].reverse().find((v) => v.subagents.length)?.subagents ?? [];
 
-  const queuedChips: QueuedChip[] = queuedViews.map((v) => ({ runId: v.runId, label: v.userDisplay.replace(/\s+/g, ' ').slice(0, 80) || 'Pesan dalam antrean' }));
+  const queuedChips: QueuedChip[] = queuedViews.map((v) => ({ runId: v.runId, label: v.userDisplay.replace(/\s+/g, ' ').slice(0, 80) || tr('hermes.c.queued_msg') }));
   const pill = activeRun ? { label: statusLabel(activeRun.status), tone: statusTone(activeRun.status), busy: activeRun.status === 'running' || activeRun.status === 'stopping' } : null;
 
   const sidebar = (
@@ -1108,22 +1114,121 @@ ${text}` : text));
     };
   });
   const commands: Command[] = [
-    { id: 'new', group: 'Chat', label: 'Chat baru', icon: <IconPlus size={16} />, shortcut: 'Ctrl Shift O', keywords: 'new baru percakapan', run: newChat },
-    { id: 'main', group: 'Chat', label: 'Buka Main (asisten proaktif)', icon: <IconHome size={16} />, shortcut: 'Alt M', keywords: 'main proaktif', run: () => void openMain() },
-    { id: 'search', group: 'Chat', label: 'Cari percakapan', icon: <IconSearch size={16} />, keywords: 'cari sesi riwayat', run: focusSidebarSearch },
-    { id: 'focus', group: 'Chat', label: 'Fokus ke kotak pesan', icon: <IconArrowRight size={16} />, shortcut: '/', run: () => textareaRef.current?.focus() },
+    { id: 'new', group: 'Chat', label: tr('hermes.c.cmd.new'), icon: <IconPlus size={16} />, shortcut: 'Ctrl Shift O', keywords: 'new baru percakapan chat conversation', run: newChat },
+    { id: 'main', group: 'Chat', label: tr('hermes.c.cmd.main'), icon: <IconHome size={16} />, shortcut: 'Alt M', keywords: 'main proaktif proactive', run: () => void openMain() },
+    { id: 'search', group: 'Chat', label: tr('hermes.c.cmd.search'), icon: <IconSearch size={16} />, keywords: 'cari sesi riwayat search session history', run: focusSidebarSearch },
+    { id: 'focus', group: 'Chat', label: tr('hermes.c.cmd.focus'), icon: <IconArrowRight size={16} />, shortcut: '/', run: () => textareaRef.current?.focus() },
     ...(current
       ? [
-          { id: 'exp-md', group: 'Chat', label: 'Ekspor percakapan (Markdown)', icon: <IconDownload size={16} />, run: () => sess.exportSession(current.id, 'md') },
-          { id: 'exp-json', group: 'Chat', label: 'Ekspor percakapan (JSON)', icon: <IconDownload size={16} />, run: () => sess.exportSession(current.id, 'json') },
+          { id: 'exp-md', group: 'Chat', label: tr('hermes.c.cmd.exp_md'), icon: <IconDownload size={16} />, run: () => sess.exportSession(current.id, 'md') },
+          { id: 'exp-json', group: 'Chat', label: tr('hermes.c.cmd.exp_json'), icon: <IconDownload size={16} />, run: () => sess.exportSession(current.id, 'json') },
         ]
       : []),
-    { id: 'idea', group: 'Workspace', label: 'Tangkap ide', icon: <IconLightbulb size={16} />, keywords: 'ide catat', run: () => { openWsTab('ideas'); setTimeout(() => document.getElementById('idea-capture')?.focus(), 250); } },
-    { id: 'settings', group: 'Workspace', label: 'Buka pengaturan Workspace', icon: <IconSliders size={16} />, keywords: 'pengaturan settings', run: () => openWsTab('workspace') },
-    { id: 'browser', group: 'Panel', label: panelOpenNow && rightTab === 'browser' ? 'Sembunyikan panel browser' : 'Tampilkan panel browser', icon: <IconGlobe size={16} />, keywords: 'browser layar pc', run: () => (panelOpenNow && rightTab === 'browser' ? (isDesktop ? setPanelHiddenPersist(true) : setSheetOpen(false)) : openWsTab('browser')) },
-    { id: 'panel', group: 'Panel', label: panelOpenNow ? 'Sembunyikan panel kanan' : 'Tampilkan panel kanan', icon: <IconPanelRight size={16} />, shortcut: 'Ctrl .', run: () => shortcutsRef.current.togglePanel() },
-    { id: 'sidebar', group: 'Panel', label: 'Tampilkan/sembunyikan daftar sesi', icon: <IconPanelLeft size={16} />, shortcut: 'Ctrl B', run: () => shortcutsRef.current.toggleSidebar() },
-    ...RIGHT_TABS.map((t, i) => ({ id: `tab-${t.id}`, group: 'Panel', label: `Panel: ${t.label}`, icon: TAB_ICON[t.id] ?? <IconListChecks size={16} />, shortcut: i < 9 ? `Alt ${i + 1}` : undefined, keywords: t.id, run: () => openWsTab(t.id) })),
+    { id: 'idea', group: 'Workspace', label: tr('hermes.c.cmd.idea'), icon: <IconLightbulb size={16} />, keywords: 'ide catat idea note', run: () => { openWsTab('ideas'); setTimeout(() => document.getElementById('idea-capture')?.focus(), 250); } },
+    { id: 'settings', group: 'Workspace', label: tr('hermes.c.cmd.settings'), icon: <IconSliders size={16} />, keywords: 'pengaturan settings', run: () => openWsTab('workspace') },
+    { id: 'browser', group: 'Panel', label: panelOpenNow && rightTab === 'browser' ? tr('hermes.c.cmd.browser_hide') : tr('hermes.c.cmd.browser_show'), icon: <IconGlobe size={16} />, keywords: 'browser layar pc', run: () => (panelOpenNow && rightTab === 'browser' ? (isDesktop ? setPanelHiddenPersist(true) : setSheetOpen(false)) : openWsTab('browser')) },
+    { id: 'panel', group: 'Panel', label: panelOpenNow ? tr('hermes.c.cmd.panel_hide') : tr('hermes.c.cmd.panel_show'), icon: <IconPanelRight size={16} />, shortcut: 'Ctrl .', run: () => shortcutsRef.current.togglePanel() },
+    { id: 'sidebar', group: 'Panel', label: tr('hermes.c.cmd.sidebar'), icon: <IconPanelLeft size={16} />, shortcut: 'Ctrl B', run: () => shortcutsRef.current.toggleSidebar() },
+    ...RIGHT_TABS.map((t, i) => ({ id: `tab-${t.id}`, group: 'Panel', label: tr('hermes.c.cmd.panel_tab', { label: t.label }), icon: TAB_ICON[t.id] ?? <IconListChecks size={16} />, shortcut: i < 9 ? `Alt ${i + 1}` : undefined, keywords: t.id, run: () => openWsTab(t.id) })),
+  ];
+
+  // /compress: ask for a summary, then continue in a fresh session seeded with it
+  const [compress, setCompress] = useState<{ from: string; base: number } | null>(null);
+  const [seed, setSeed] = useState<string | null>(null);
+  const startCompress = () => {
+    if (!current) return addNotice(tr('hermes.cmd.no_session'), 'info');
+    if (runActive) return addNotice(tr('hermes.cmd.compress_busy'), 'info');
+    const text = tr('hermes.cmd.compress_prompt');
+    setCompress({ from: current.id, base: items.length });
+    addNotice(tr('hermes.cmd.compress_start'), 'info');
+    void sendMessage({ text, display: text, images: [], files: [] }, 'auto');
+  };
+  useEffect(() => {
+    if (!compress || runActive) return;
+    if (current?.id !== compress.from) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the user left the session: abandon
+      setCompress(null);
+      return;
+    }
+    const last = [...items.slice(compress.base)].reverse().find((it) => it.kind === 'assistant' && !it.streaming && it.text.trim());
+    if (!last || last.kind !== 'assistant') return;
+    setCompress(null);
+    setSeed(last.text.trim());
+    newChat();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compress, runActive, items, current?.id]);
+  useEffect(() => {
+    if (seed === null || current !== null) return;
+    const text = tr('hermes.cmd.compress_seed', { summary: seed });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot hand-off into the fresh session
+    setSeed(null);
+    void sendMessage({ text, display: text, images: [], files: [] }, 'auto').then(() => addNotice(tr('hermes.cmd.compress_done'), 'info'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed, current]);
+  const startGoal = (goal: string) => {
+    const text = tr('hermes.cmd.goal_prompt', { goal });
+    void ws('/goals', { method: 'POST', body: { title: goal.slice(0, 200) } })
+      .then(() => addNotice(tr('hermes.cmd.goal_saved'), 'info'))
+      .catch(() => undefined);
+    void sendMessage({ text, display: text, images: [], files: [] }, runActive ? 'queue' : 'auto');
+  };
+
+  // "/" menu in the composer: Hermes command names mapped to portal actions
+  const slashCmds: SlashCommand[] = [
+    { id: 'new', label: 'new', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.new'), run: newChat },
+    { id: 'retry', label: 'retry', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.regen'), run: regenerate },
+    { id: 'stop', label: 'stop', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.stop'), run: () => runningRun && stopRun(runningRun.runId) },
+    { id: 'compress', label: 'compress', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.compress'), run: startCompress },
+    { id: 'goal', label: 'goal', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.goal'), arg: { hint: tr('hermes.cmd.tpl_arg'), run: startGoal } },
+    { id: 'branch', label: 'branch', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.branch'), run: () => (current ? void forkSession(current.id) : addNotice(tr('hermes.cmd.no_session'), 'info')) },
+    { id: 'title', label: 'title', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.title'), arg: { hint: tr('hermes.cmd.tpl_arg'), run: (t) => (current ? void renameSession(current.id, t).catch((e: unknown) => addNotice(e instanceof Error ? e.message : String(e), 'error')) : addNotice(tr('hermes.cmd.no_session'), 'info')) } },
+    {
+      id: 'export',
+      label: 'export',
+      group: tr('hermes.cmd.g.session'),
+      hint: tr('hermes.cmd.export'),
+      choices: () => (current ? (['md', 'json'] as const).map((f) => ({ id: f, label: f.toUpperCase(), run: () => sess.exportSession(current.id, f) })) : []),
+    },
+    { id: 'sessions', label: 'sessions', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.sessions'), run: focusSidebarSearch },
+    { id: 'main', label: 'main', group: tr('hermes.cmd.g.session'), hint: tr('hermes.cmd.main'), run: () => void openMain() },
+    {
+      id: 'status',
+      label: 'status',
+      group: tr('hermes.cmd.g.session'),
+      hint: tr('hermes.cmd.status'),
+      run: () => addNotice(tr('hermes.cmd.status_msg', { model: shownModel || '-', effort: effortLabel(effort), id: current?.id ?? '-' }), 'info'),
+    },
+    {
+      id: 'model',
+      label: 'model',
+      group: tr('hermes.cmd.g.config'),
+      hint: tr('hermes.cmd.model'),
+      choices: () => [
+        { id: 'default', label: tr('hermes.cmd.model_default'), hint: models?.current.model, current: !modelChoice, run: () => chooseModel(null) },
+        ...(models?.providers ?? []).flatMap((p) =>
+          p.models.map((m) => ({ id: `${p.slug}::${m}`, label: m, hint: p.name, current: modelChoice?.model === m && modelChoice.provider === p.slug, run: () => chooseModel({ provider: p.slug, model: m }) })),
+        ),
+      ],
+    },
+    {
+      id: 'reasoning',
+      label: 'reasoning',
+      group: tr('hermes.cmd.g.config'),
+      hint: tr('hermes.cmd.reasoning'),
+      choices: () => EFFORTS.map((e) => ({ id: e.id, label: e.label, current: effort === e.id, run: () => chooseEffort(e.id) })),
+    },
+    { id: 'voice', label: 'voice', group: tr('hermes.cmd.g.config'), hint: tr('hermes.cmd.voice'), run: () => void openVoice() },
+    { id: 'browser', label: 'browser', group: tr('hermes.cmd.g.panels'), hint: tr('hermes.cmd.browser'), run: () => openWsTab('browser') },
+    {
+      id: 'panel',
+      label: 'panel',
+      group: tr('hermes.cmd.g.panels'),
+      hint: tr('hermes.cmd.panel'),
+      choices: () => RIGHT_TABS.map((t) => ({ id: t.id, label: t.label, run: () => openWsTab(t.id) })),
+    },
+    { id: 'summarize', label: 'summarize', group: tr('hermes.cmd.g.prompts'), hint: tr('hermes.cmd.summarize'), insert: `${tr('hermes.cmd.summarize')}: ` },
+    { id: 'explain', label: 'explain', group: tr('hermes.cmd.g.prompts'), hint: tr('hermes.cmd.explain'), insert: `${tr('hermes.cmd.explain')}: ` },
+    { id: 'translate', label: 'translate', group: tr('hermes.cmd.g.prompts'), hint: tr('hermes.cmd.translate'), insert: `${tr('hermes.cmd.translate')}: ` },
   ];
 
   return (
@@ -1135,7 +1240,7 @@ ${text}` : text));
 
       {/* ---------------- Left: sessions */}
       {isDesktop && !sidebarCollapsed && (
-        <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-sunken xl:w-72" aria-label="Sesi Hermes">
+        <aside className="flex w-64 shrink-0 flex-col border-r border-line bg-sunken xl:w-72" aria-label={tr('hermes.c.sessions')}>
           {sidebar}
           <button
             type="button"
@@ -1143,7 +1248,7 @@ ${text}` : text));
             onClick={() => setSidebarPersist(true)}
           >
             <IconPanelLeft size={14} />
-            Sembunyikan daftar
+            {tr('hermes.c.hide_list')}
             <span className="ml-auto text-[10.5px] opacity-70">Ctrl B</span>
           </button>
         </aside>
@@ -1151,10 +1256,10 @@ ${text}` : text));
       {!isDesktop && drawerOpen && (
         <>
           <div className="ui-fade fixed inset-0 z-40 bg-[var(--scrim)]" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-          <aside className="ui-slide-left fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-sunken pt-[env(safe-area-inset-top)] shadow-sheet" aria-label="Sesi Hermes" role="dialog" aria-modal="true">
+          <aside className="ui-slide-left fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-sunken pt-[env(safe-area-inset-top)] shadow-sheet" aria-label={tr('hermes.c.sessions')} role="dialog" aria-modal="true">
             <div className="flex items-center justify-between px-3 pt-2">
-              <span className="text-sm font-semibold">Percakapan</span>
-              <IconButton aria-label="Tutup daftar sesi" icon={<IconX />} onClick={() => setDrawerOpen(false)} tooltip={false} />
+              <span className="text-sm font-semibold">{tr('hermes.c.conversations')}</span>
+              <IconButton aria-label={tr('hermes.c.close_sessions')} icon={<IconX />} onClick={() => setDrawerOpen(false)} tooltip={false} />
             </div>
             {sidebar}
           </aside>
@@ -1162,9 +1267,9 @@ ${text}` : text));
       )}
 
       {/* ---------------- Conversation */}
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]" aria-label="Chat Hermes">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col [container-type:inline-size]" aria-label={tr('hermes.c.chat_label')}>
         <HermesHeader
-          title={current ? current.title || current.preview || 'Sesi Hermes' : 'Chat baru'}
+          title={current ? current.title || current.preview || tr('hermes.c.session_title') : tr('hermes.c.cmd.new')}
           canRename={!!current && !readOnly}
           onRename={(t) => renameSession(current?.id ?? '', t)}
           gateway={gateway}
@@ -1182,7 +1287,7 @@ ${text}` : text));
           panelOpen={panelOpenNow}
           onTogglePanel={() => (isDesktop ? setPanelHiddenPersist(!panelHidden) : setSheetOpen((o) => !o))}
           panelDot={useDot || runActive}
-          panelDotLabel={useDot ? `Hermes sedang memakai ${surface.agentUse?.label ?? 'browser'}` : 'Hermes sedang bekerja'}
+          panelDotLabel={useDot ? tr('hermes.c.panel_using', { what: surface.agentUse?.label ?? 'browser' }) : tr('hermes.c.panel_working')}
           onOpenPalette={() => setPaletteOpen(true)}
         />
         <WorkspaceStrip status={wsStatus} onOpenTab={openWsTab} onOpenMain={() => void openMain()} mainActive={inMain} hasMain={!!wsStatus?.mainSessionId} />
@@ -1193,7 +1298,7 @@ ${text}` : text));
         )}
 
         <div className="relative min-h-0 flex-1">
-          <div ref={scrollRef} onScroll={onScroll} className="scroll-thin h-full overflow-y-auto px-3 pb-5 sm:px-6" role="log" aria-live="off" aria-label="Percakapan" aria-busy={runActive}>
+          <div ref={scrollRef} onScroll={onScroll} className="scroll-thin h-full overflow-y-auto px-3 pb-5 sm:px-6" role="log" aria-live="off" aria-label={tr('hermes.c.conversation_log')} aria-busy={runActive}>
             {statusView && (
               <StatusRow
                 view={statusView}
@@ -1203,7 +1308,7 @@ ${text}` : text));
             )}
             <div className="mx-auto max-w-3xl space-y-5 pt-5 pb-4">
               {loadingHistory && (
-                <div className="space-y-5" aria-label="Memuat riwayat">
+                <div className="space-y-5" aria-label={tr('hermes.c.loading_history')}>
                   <div className="ui-skel ml-auto h-10 w-2/5 !rounded-2xl" />
                   <div className="space-y-2">
                     <div className="ui-skel h-4 w-11/12" />
@@ -1215,9 +1320,9 @@ ${text}` : text));
               {!loadingHistory && items.length === 0 && (
                 <div className="mx-auto mt-10 max-w-xl sm:mt-[12vh]">
                   <div className="mb-5 flex size-10 items-center justify-center rounded-xl bg-fg text-base font-semibold text-surface">H</div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem] sm:leading-9">Halo {username}, ada yang bisa Hermes bantu?</h2>
+                  <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-[1.75rem] sm:leading-9">{tr('hermes.c.hello', { username })}</h2>
                   <p className="mt-2 max-w-md text-[0.938rem] leading-relaxed text-pretty text-fg-muted">
-                    Hermes bekerja di latar belakang. Anda boleh pindah menu atau menutup halaman, tugas tetap jalan.
+                    {tr('hermes.c.background')}
                   </p>
                   {!readOnly && (
                     <ul className="mt-7 divide-y divide-line overflow-hidden rounded-xl border border-line">
@@ -1242,10 +1347,10 @@ ${text}` : text));
                     </ul>
                   )}
                   <p className="mt-5 hidden flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-fg-subtle sm:flex">
-                    Tekan
+                    {tr('hermes.c.press')}
                     <kbd className="rounded border border-line-strong bg-sunken px-1 py-px font-sans">Ctrl</kbd>
                     <kbd className="rounded border border-line-strong bg-sunken px-1 py-px font-sans">K</kbd>
-                    untuk semua perintah.
+                    {tr('hermes.c.for_all_cmds')}
                   </p>
                 </div>
               )}
@@ -1255,7 +1360,7 @@ ${text}` : text));
               {showRetry && (
                 <div>
                   <Button size="sm" onClick={regenerate} leading={<IconRefresh size={14} />}>
-                    Coba lagi
+                    {tr('hermes.c.retry')}
                   </Button>
                 </div>
               )}
@@ -1263,7 +1368,7 @@ ${text}` : text));
           </div>
           {showJump && (
             <IconButton
-              aria-label="Ke bawah"
+              aria-label={tr('hermes.c.to_bottom')}
               icon={<IconArrowDown size={18} />}
               variant="secondary"
               onClick={jumpToBottom}
@@ -1279,7 +1384,7 @@ ${text}` : text));
         {/* Composer: always enabled */}
         <div className="shrink-0 bg-surface px-3 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6">
           {readOnly ? (
-            <p className="mx-auto max-w-3xl py-3 text-center text-xs text-fg-muted">Sesi dari sumber &quot;{current?.source}&quot; hanya bisa dibaca di sini. Mulai chat baru untuk berbicara dengan Hermes.</p>
+            <p className="mx-auto max-w-3xl py-3 text-center text-xs text-fg-muted">{tr('hermes.c.readonly', { source: current?.source ?? '' })}</p>
           ) : (
             <>
               {(useChip || credChecking) && (
@@ -1290,17 +1395,17 @@ ${text}` : text));
                         type="button"
                         className="ui-press flex min-h-8 min-w-0 items-center gap-2 rounded-l-full py-1 pr-2 pl-3 text-left hover:bg-hover [@media(pointer:coarse)]:min-h-10"
                         onClick={() => openPanel(surface.agentUse?.mode ?? 'cdp')}
-                        aria-label={`Lihat ${surface.agentUse.mode === 'cdp' ? 'Browser Hermes' : 'layar PC'} di panel`}
+                        aria-label={tr('hermes.c.view_in_panel', { what: surface.agentUse.mode === 'cdp' ? tr('hermes.c.what_browser') : tr('hermes.c.what_screen') })}
                       >
                         <span className="relative flex size-2 shrink-0" aria-hidden="true">
                           <span className={cn('relative inline-flex size-2 rounded-full', useLive ? 'ui-live bg-accent' : 'bg-neutral-400')} />
                         </span>
                         <span className="truncate text-fg-muted">
-                          Hermes {useLive ? 'sedang memakai' : 'tadi memakai'} {surface.agentUse.label}
+                          {tr(useLive ? 'hermes.c.using_now' : 'hermes.c.used_before', { label: surface.agentUse.label })}
                         </span>
-                        <span className="shrink-0 font-medium text-accent">Lihat</span>
+                        <span className="shrink-0 font-medium text-accent">{tr('hermes.c.view')}</span>
                       </button>
-                      <button type="button" className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-r-full text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10" onClick={() => surface.setAgentUse(null)} aria-label="Sembunyikan pemberitahuan">
+                      <button type="button" className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-r-full text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10" onClick={() => surface.setAgentUse(null)} aria-label={tr('hermes.c.hide_notice')}>
                         <IconX size={14} />
                       </button>
                     </span>
@@ -1308,7 +1413,7 @@ ${text}` : text));
                   {credChecking && (
                     <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-hover px-3 text-xs text-fg-muted" role="status">
                       <IconLoader size={13} className="ui-spin text-accent" />
-                      Memeriksa kredensial untuk {credChecking}…
+                      {tr('hermes.c.checking_cred', { site: credChecking })}
                     </span>
                   )}
                 </div>
@@ -1326,8 +1431,10 @@ ${text}` : text));
                 queued={queuedChips}
                 onCancelQueued={stopRun}
                 disabled={gateway?.ok === false}
-                placeholder={gateway?.ok === false ? 'Hermes tidak tersedia' : runActive ? 'Arahkan Hermes — pesan disisipkan ke tugas yang berjalan…' : current ? 'Balas Hermes…' : 'Tanyakan apa saja ke Hermes…'}
+                placeholder={gateway?.ok === false ? tr('hermes.c.ph.unavailable') : runActive ? tr('hermes.c.ph.steer') : current ? tr('hermes.c.ph.reply') : tr('hermes.c.ph.ask')}
                 textareaRef={textareaRef}
+                commands={slashCmds}
+                onSlashOpen={() => void loadModels()}
                 leftTools={
                   <>
                     <VoiceButton onOpen={() => void openVoice()} disabled={gateway?.ok === false} />
@@ -1335,19 +1442,19 @@ ${text}` : text));
                       type="button"
                       className="ui-press flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-50 [@media(pointer:coarse)]:h-11"
                       onClick={() => requestCredential(null)}
-                      aria-label="Simpan kredensial situs dengan aman"
-                      title="Simpan login situs ke penyimpanan aman (tidak masuk ke chat)"
+                      aria-label={tr('hermes.c.save_cred_aria')}
+                      title={tr('hermes.c.save_cred_title')}
                       disabled={gateway?.ok === false}
                     >
                       <IconLock size={15} />
-                      <span className="hidden sm:inline">Kredensial</span>
+                      <span className="hidden sm:inline">{tr('hermes.c.credential')}</span>
                     </button>
                     <ModelPicker data={models} loading={modelsLoading} error={modelsError} choice={modelChoice} sessionModel={current?.model} onOpen={() => void loadModels()} onChange={chooseModel} />
                     <EffortPicker value={effort} onChange={chooseEffort} />
                   </>
                 }
               />
-              <p className="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-fg-subtle">Hermes bisa salah dan menjalankan aksi nyata di laptop. Periksa sebelum menyetujui.</p>
+              <p className="mx-auto mt-1.5 max-w-3xl text-center text-[11px] text-fg-subtle">{tr('hermes.c.disclaimer')}</p>
             </>
           )}
         </div>
@@ -1370,7 +1477,7 @@ ${text}` : text));
         <div
           role="separator"
           aria-orientation="vertical"
-          aria-label="Ubah lebar panel"
+          aria-label={tr('hermes.c.resize')}
           aria-valuenow={panelW}
           aria-valuemin={PANEL_MIN}
           aria-valuemax={PANEL_MAX}

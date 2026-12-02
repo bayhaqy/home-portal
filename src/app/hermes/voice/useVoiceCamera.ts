@@ -5,6 +5,7 @@
 // they are attached to. Nothing is stored or uploaded anywhere else.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CameraSource } from './settings';
+import { ht } from '../i18n-helper';
 
 const MAX_SIDE = 640;
 const QUALITY = 0.7;
@@ -27,10 +28,10 @@ export interface VoiceCamera {
 
 function cameraError(e: unknown): string {
   const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Izin kamera ditolak. Klik ikon gembok di address bar, izinkan Kamera untuk situs ini, lalu coba lagi.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Perangkat ini tidak punya kamera.';
-  if (name === 'NotReadableError') return 'Kamera sedang dipakai aplikasi lain.';
-  return 'Kamera tidak bisa dibuka.';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return ht('hermes.vo.c.denied');
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return ht('hermes.vo.c.none');
+  if (name === 'NotReadableError') return ht('hermes.vo.c.busy');
+  return ht('hermes.vo.c.open');
 }
 
 function toDataUrl(src: CanvasImageSource, w: number, h: number): string | null {
@@ -112,7 +113,7 @@ export function useVoiceCamera(): VoiceCamera {
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('Browser ini tidak mengizinkan kamera (butuh HTTPS).');
+        setError(ht('hermes.vo.c.https'));
         return;
       }
       try {

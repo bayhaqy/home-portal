@@ -7,6 +7,7 @@ import { IconChevronLeft, IconChevronRight } from '@/components/ui';
 // each image register itself; without a provider a single-image viewer is used.
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { ht } from './i18n-helper';
 
 export interface GalleryItem {
   src: string;
@@ -188,7 +189,7 @@ function Lightbox({ items, start, onClose }: { items: GalleryItem[]; start: numb
       data-lightbox
       role="dialog"
       aria-modal="true"
-      aria-label={`Tampilan gambar: ${item.name}`}
+      aria-label={ht('hermes.lb.view', { name: item.name })}
       className="fixed inset-0 z-[100] flex flex-col bg-black/90 text-white"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -200,25 +201,25 @@ function Lightbox({ items, start, onClose }: { items: GalleryItem[]; start: numb
           {many && <span className="ml-2 text-xs text-neutral-300">{i + 1} / {items.length}</span>}
         </span>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={() => zoom(0.8)} aria-label="Perkecil">
+          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={() => zoom(0.8)} aria-label={ht('hermes.lb.zoom_out')}>
             −
           </button>
-          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={() => zoom(1.25)} aria-label="Perbesar">
+          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={() => zoom(1.25)} aria-label={ht('hermes.lb.zoom_in')}>
             +
           </button>
-          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={reset} aria-label="Atur ulang zoom">
+          <button type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={reset} aria-label={ht('hermes.lb.reset')}>
             1:1
           </button>
           {!item.src.startsWith('data:') && (
             <a href={item.src} target="_blank" rel="noopener noreferrer" className="btn-outline btn-sm !bg-white/10 !text-white">
-              Buka
+              {ht('hermes.lb.open')}
             </a>
           )}
           <a href={item.download} download={item.name} className="btn-outline btn-sm !bg-white/10 !text-white">
-            Unduh
+            {ht('hermes.lb.dl')}
           </a>
-          <button ref={closeRef} type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={onClose} aria-label="Tutup (Esc)">
-            Tutup
+          <button ref={closeRef} type="button" className="btn-outline btn-sm !bg-white/10 !text-white" onClick={onClose} aria-label={ht('hermes.lb.close_esc')}>
+            {ht('hermes.lb.close')}
           </button>
         </div>
       </div>
@@ -253,7 +254,7 @@ function Lightbox({ items, start, onClose }: { items: GalleryItem[]; start: numb
               }}
               onPointerDown={(e) => e.stopPropagation()}
               className="absolute top-1/2 left-2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-xl hover:bg-black/80"
-              aria-label="Gambar sebelumnya"
+              aria-label={ht('hermes.lb.prev')}
             >
               <IconChevronLeft size={22} />
             </button>
@@ -265,7 +266,7 @@ function Lightbox({ items, start, onClose }: { items: GalleryItem[]; start: numb
               }}
               onPointerDown={(e) => e.stopPropagation()}
               className="absolute top-1/2 right-2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-xl hover:bg-black/80"
-              aria-label="Gambar berikutnya"
+              aria-label={ht('hermes.lb.next')}
             >
               <IconChevronRight size={22} />
             </button>

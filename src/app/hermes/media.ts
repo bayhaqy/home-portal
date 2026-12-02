@@ -1,3 +1,5 @@
+import { ht } from './i18n-helper';
+
 // Client helpers for media that Hermes' tools produce (generated images, TTS
 // audio, screenshots) and for media the assistant links to. Local files are
 // served by /api/hermes/media (Hermes' own cache folders only); remote https
@@ -18,7 +20,8 @@ const VID_EXT = /\.(mp4|webm|ogv)$/i;
 const PDF_EXT = /\.pdf$/i;
 const CSV_EXT = /\.csv$/i;
 const TXT_EXT = /\.(txt|md|markdown)$/i;
-const ALL_EXT = 'png|jpe?g|gif|webp|avif|bmp|mp3|ogg|opus|oga|wav|m4a|aac|flac|mp4|webm|ogv|pdf|csv|txt|md|markdown';
+const DOC_EXT = /\.(docx?|xlsx?|pptx?|odt|ods|rtf|zip)$/i;
+const ALL_EXT = 'png|jpe?g|gif|webp|avif|bmp|mp3|ogg|opus|oga|wav|m4a|aac|flac|mp4|webm|ogv|pdf|csv|txt|md|markdown|docx?|xlsx?|pptx?|odt|ods|rtf|zip';
 
 export function isLocalPath(s: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(s) || /^\/(?!\/)/.test(s) || /^~[\\/]/.test(s) || /^file:\/\//i.test(s);
@@ -42,13 +45,14 @@ export function mediaKind(ref: string): MediaKind | null {
 }
 
 /** Kind of ANY previewable artifact (media + pdf/csv/text), or null. */
-export function artifactKind(ref: string): Exclude<ArtifactKind, 'file'> | null {
+export function artifactKind(ref: string): ArtifactKind | null {
   const k = mediaKind(ref);
   if (k) return k;
   const p = stripQuery(ref.trim());
   if (PDF_EXT.test(p)) return 'pdf';
   if (CSV_EXT.test(p)) return 'csv';
   if (TXT_EXT.test(p)) return 'text';
+  if (DOC_EXT.test(p)) return 'file';
   return null;
 }
 
@@ -94,7 +98,7 @@ export function fileName(ref: string): string {
   } catch {
     /* keep */
   }
-  return n.slice(0, 120) || 'berkas';
+  return n.slice(0, 120) || ht('hermes.media.file');
 }
 
 const MEDIA_TAG = /MEDIA:\s*(`[^`\n]+`|"[^"\n]+"|'[^'\n]+'|(?:[A-Za-z]:[\\/]|\/|~[\\/])[^\s"'`<>|]+)/g;

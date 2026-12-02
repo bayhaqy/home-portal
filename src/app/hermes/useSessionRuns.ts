@@ -1,12 +1,13 @@
 'use client';
 
-// Watches the server-side runs of ONE session (docs/HERMES-RUNS.md). Runs live on the
+// Watches the server-side runs of ONE session (docs/en/HERMES-RUNS.md). Runs live on the
 // portal server, so this hook only ever opens/closes its own SSE connections:
 // unmounting or switching session never sends stop/abort to the server.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isActive, isTerminal, type FeedRun, type RunEvent, type RunStatus } from '@/lib/hermes-run-types';
 import { forceTerminal, newView, noteServerDate, patchStatus, reduceRun, toClientTime, type RunStub, type RunView } from './run-state';
 import { parseSse } from './sse';
+import { ht } from './i18n-helper';
 
 const KNOWN_STATUS: RunStatus[] = ['queued', 'running', 'waiting_approval', 'waiting_input', 'stopping', 'completed', 'failed', 'cancelled', 'interrupted', 'unknown'];
 const asStatus = (s: unknown): RunStatus => (KNOWN_STATUS.includes(s as RunStatus) ? (s as RunStatus) : 'unknown');
@@ -40,9 +41,9 @@ async function post(url: string, body: unknown): Promise<RunActionResult> {
     noteServerDate(res.headers.get('date'));
     if (res.ok) return { ok: true };
     const d = (await res.json().catch(() => ({}))) as { error?: string };
-    return { ok: false, error: d.error ?? (res.status === 404 ? 'Tugas tidak ditemukan (mungkin sudah selesai).' : res.status === 409 ? 'Status tugas sudah berubah.' : `HTTP ${res.status}`) };
+    return { ok: false, error: d.error ?? (res.status === 404 ? ht('hermes.sr2.404') : res.status === 409 ? ht('hermes.sr2.409') : `HTTP ${res.status}`) };
   } catch {
-    return { ok: false, error: 'Tidak dapat menghubungi portal.' };
+    return { ok: false, error: ht('hermes.sr2.portal') };
   }
 }
 

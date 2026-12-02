@@ -63,7 +63,6 @@ export const BRAND_ORIGINS: Record<string, string> = {
   tiket: 'https://www.tiket.com',
   gojek: 'https://www.gojek.com',
   grab: 'https://www.grab.com',
-  tokocrypto: 'https://www.tokocrypto.com',
   binance: 'https://accounts.binance.com',
   indodax: 'https://indodax.com',
   bitwarden: 'https://vault.bitwarden.com',

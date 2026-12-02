@@ -5,15 +5,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Dialog, EmptyState, Field, IconButton, IconClock, IconPause, IconPlay, IconPlus, IconRefresh, IconTrash, Input, Skeleton, Textarea, toast } from '@/components/ui';
 import { fmtWhen, hw, jobStateLabel, jobTone, type HermesJob, type JobRun } from './webapp-api';
+import { useT } from '@/lib/i18n/client';
+import { ht } from './i18n-helper';
+
 
 const PRESETS: { label: string; value: string }[] = [
-  { label: 'Tiap hari 07:00', value: '0 7 * * *' },
-  { label: 'Tiap jam', value: 'every 1h' },
-  { label: 'Tiap 30 menit', value: 'every 30m' },
-  { label: 'Senin 08:00', value: '0 8 * * 1' },
+  { get label() { return ht('hermes.sc.p1'); }, value: '0 7 * * *' },
+  { get label() { return ht('hermes.sc.p2'); }, value: 'every 1h' },
+  { get label() { return ht('hermes.sc.p3'); }, value: 'every 30m' },
+  { get label() { return ht('hermes.sc.p4'); }, value: '0 8 * * 1' },
 ];
 
 function CreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
+  const tr = useT();
   const [name, setName] = useState('');
   const [schedule, setSchedule] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -27,14 +31,14 @@ function CreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: ()
     setErr('');
     try {
       await hw('/jobs', { method: 'POST', body: { name: name.trim(), schedule: schedule.trim(), prompt: prompt.trim() } });
-      toast.ok('Jadwal dibuat', 'Tampil juga di webapp Hermes.');
+      toast.ok(tr('hermes.sc.created'), tr('hermes.sc.created_sub'));
       setName('');
       setSchedule('');
       setPrompt('');
       onCreated();
       onClose();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal membuat jadwal');
+      setErr(e instanceof Error ? e.message : tr('hermes.sc.create_fail'));
     } finally {
       setBusy(false);
     }
@@ -44,25 +48,25 @@ function CreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: ()
     <Dialog
       open={open}
       onClose={onClose}
-      title="Tugas terjadwal baru"
-      description="Hermes menjalankan perintah ini sendiri sesuai jadwal. Hasilnya disimpan di Hermes."
+      title={tr('hermes.sc.new_title')}
+      description={tr('hermes.sc.new_desc')}
       dismissable={!busy}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Batal
+            {tr('hermes.sc.cancel')}
           </Button>
           <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={!valid}>
-            Buat jadwal
+            {tr('hermes.sc.create')}
           </Button>
         </>
       }
     >
       <div className="space-y-4 pb-2">
-        <Field label="Nama" htmlFor="job-name">
-          <Input id="job-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Rekap berita pagi" />
+        <Field label={tr('hermes.sc.f_name')} htmlFor="job-name">
+          <Input id="job-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder={tr('hermes.sc.ph_name')} />
         </Field>
-        <Field label="Jadwal" htmlFor="job-schedule" hint="Contoh: 0 7 * * * (cron), every 2h, 30m, atau tanggal/jam tertentu.">
+        <Field label={tr('hermes.sc.f_sched')} htmlFor="job-schedule" hint={tr('hermes.sc.h_sched')}>
           <Input id="job-schedule" value={schedule} maxLength={120} onChange={(e) => setSchedule(e.target.value)} placeholder="0 7 * * *" className="font-mono" />
           <div className="mt-2 flex flex-wrap gap-1.5">
             {PRESETS.map((p) => (
@@ -72,8 +76,8 @@ function CreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: ()
             ))}
           </div>
         </Field>
-        <Field label="Perintah untuk Hermes" htmlFor="job-prompt" hint="Tulis seperti chat biasa. Jadwal tidak mengirim pesan keluar; hasil hanya disimpan di Hermes.">
-          <Textarea id="job-prompt" value={prompt} maxLength={8000} rows={5} onChange={(e) => setPrompt(e.target.value)} placeholder="Ringkas kabar teknologi hari ini dalam 5 poin." />
+        <Field label={tr('hermes.sc.f_prompt')} htmlFor="job-prompt" hint={tr('hermes.sc.h_prompt')}>
+          <Textarea id="job-prompt" value={prompt} maxLength={8000} rows={5} onChange={(e) => setPrompt(e.target.value)} placeholder={tr('hermes.sc.ph_prompt')} />
         </Field>
         {err && (
           <p role="alert" className="text-xs text-brand-700">
@@ -86,20 +90,21 @@ function CreateDialog({ open, onClose, onCreated }: { open: boolean; onClose: ()
 }
 
 function Runs({ id }: { id: string }) {
+  const tr = useT();
   const [runs, setRuns] = useState<JobRun[] | null>(null);
   const [err, setErr] = useState('');
   useEffect(() => {
     let live = true;
     hw<{ runs: JobRun[] }>(`/cron/jobs/${id}/runs?limit=5`)
       .then((r) => live && setRuns(r.runs ?? []))
-      .catch((e: unknown) => live && setErr(e instanceof Error ? e.message : 'Gagal memuat riwayat'));
+      .catch((e: unknown) => live && setErr(e instanceof Error ? e.message : ht('hermes.sc.hist_fail')));
     return () => {
       live = false;
     };
   }, [id]);
   if (err) return <p className="text-xs text-fg-subtle">{err}</p>;
   if (!runs) return <Skeleton className="h-8" />;
-  if (!runs.length) return <p className="text-xs text-fg-subtle">Belum ada riwayat.</p>;
+  if (!runs.length) return <p className="text-xs text-fg-subtle">{tr('hermes.sc.no_hist')}</p>;
   return (
     <ul className="space-y-1.5">
       {runs.map((r) => (
@@ -113,6 +118,7 @@ function Runs({ id }: { id: string }) {
 }
 
 export default function SchedulePanel({ visible }: { visible: boolean }) {
+  const tr = useT();
   const [jobs, setJobs] = useState<HermesJob[] | null>(null);
   const [err, setErr] = useState('');
   const [creating, setCreating] = useState(false);
@@ -126,7 +132,7 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
       setJobs(r.jobs);
       setErr('');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal memuat jadwal');
+      setErr(e instanceof Error ? e.message : ht('hermes.sc.load_fail'));
       setJobs((p) => p ?? []);
     }
   }, []);
@@ -144,10 +150,10 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
     try {
       if (action === 'delete') await hw(`/jobs/${job.id}`, { method: 'DELETE' });
       else await hw(`/jobs/${job.id}/${action}`, { method: 'POST', body: {} });
-      toast.ok(action === 'delete' ? 'Jadwal dihapus' : action === 'run' ? 'Dijalankan sekarang' : action === 'pause' ? 'Jadwal dijeda' : 'Jadwal dilanjutkan');
+      toast.ok(action === 'delete' ? tr('hermes.sc.t_deleted') : action === 'run' ? tr('hermes.sc.t_ran') : action === 'pause' ? tr('hermes.sc.t_paused') : tr('hermes.sc.t_resumed'));
       await load();
     } catch (e) {
-      toast.error('Gagal', e instanceof Error ? e.message : undefined);
+      toast.error(tr('hermes.sc.failed'), e instanceof Error ? e.message : undefined);
     } finally {
       setBusyId(null);
     }
@@ -157,12 +163,12 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-fg">Tugas terjadwal</h2>
-          <p className="truncate text-xs text-fg-muted">Sama dengan yang ada di webapp Hermes</p>
+          <h2 className="text-sm font-semibold text-fg">{tr('hermes.sc.title')}</h2>
+          <p className="truncate text-xs text-fg-muted">{tr('hermes.sc.sub')}</p>
         </div>
-        <IconButton aria-label="Muat ulang" icon={<IconRefresh size={16} />} onClick={() => void load()} />
+        <IconButton aria-label={tr('hermes.sc.reload')} icon={<IconRefresh size={16} />} onClick={() => void load()} />
         <Button size="sm" variant="primary" leading={<IconPlus size={14} />} onClick={() => setCreating(true)}>
-          Baru
+          {tr('hermes.sc.new')}
         </Button>
       </div>
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-3">
@@ -177,8 +183,8 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
             <Skeleton className="h-16" />
           </div>
         ) : jobs.length === 0 && !err ? (
-          <EmptyState icon={<IconClock size={18} />} title="Belum ada tugas terjadwal" action={<Button variant="primary" size="sm" onClick={() => setCreating(true)}>Buat yang pertama</Button>}>
-            Minta Hermes mengerjakan sesuatu otomatis, misalnya rekap harian jam 7 pagi.
+          <EmptyState icon={<IconClock size={18} />} title={tr('hermes.sc.empty')} action={<Button variant="primary" size="sm" onClick={() => setCreating(true)}>{tr('hermes.sc.first')}</Button>}>
+            {tr('hermes.sc.empty_hint')}
           </EmptyState>
         ) : (
           <ul className="space-y-2">
@@ -193,24 +199,24 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
                         <Badge tone={jobTone(j)} dot live={j.state === 'running'}>
                           {jobStateLabel(j)}
                         </Badge>
-                        {j.last_status && j.last_status !== 'ok' && <Badge tone="accent">Gagal terakhir</Badge>}
+                        {j.last_status && j.last_status !== 'ok' && <Badge tone="accent">{tr('hermes.sc.last_failed')}</Badge>}
                       </div>
                       <p className="mt-1 font-mono text-[11px] text-fg-muted">{j.schedule_display ?? j.schedule?.display ?? '-'}</p>
                       <p className="tnum mt-0.5 text-xs text-fg-muted">
-                        Berikutnya {paused ? '-' : fmtWhen(j.next_run_at)} · terakhir {fmtWhen(j.last_run_at)}
+                        {tr('hermes.sc.next_last', { next: paused ? '-' : fmtWhen(j.next_run_at), last: fmtWhen(j.last_run_at) })}
                       </p>
                     </button>
                     <div className="flex shrink-0 items-center">
-                      <IconButton aria-label={paused ? 'Lanjutkan jadwal' : 'Jeda jadwal'} icon={paused ? <IconPlay size={15} /> : <IconPause size={15} />} loading={busyId === j.id} onClick={() => void act(j, paused ? 'resume' : 'pause')} />
-                      <IconButton aria-label="Jalankan sekarang" icon={<IconRefresh size={15} />} disabled={busyId === j.id} onClick={() => setConfirm({ job: j, kind: 'run' })} />
-                      <IconButton aria-label="Hapus jadwal" icon={<IconTrash size={15} />} disabled={busyId === j.id} onClick={() => setConfirm({ job: j, kind: 'delete' })} />
+                      <IconButton aria-label={paused ? tr('hermes.sc.resume') : tr('hermes.sc.pause')} icon={paused ? <IconPlay size={15} /> : <IconPause size={15} />} loading={busyId === j.id} onClick={() => void act(j, paused ? 'resume' : 'pause')} />
+                      <IconButton aria-label={tr('hermes.sc.run_now')} icon={<IconRefresh size={15} />} disabled={busyId === j.id} onClick={() => setConfirm({ job: j, kind: 'run' })} />
+                      <IconButton aria-label={tr('hermes.sc.del_sched')} icon={<IconTrash size={15} />} disabled={busyId === j.id} onClick={() => setConfirm({ job: j, kind: 'delete' })} />
                     </div>
                   </div>
                   {open === j.id && (
                     <div className="space-y-2 border-t border-line p-3">
                       <p className="line-clamp-6 text-xs whitespace-pre-wrap text-fg-muted">{j.prompt}</p>
-                      {j.last_error && <p className="text-xs text-brand-700">Galat terakhir: {j.last_error.slice(0, 200)}</p>}
-                      <h3 className="pt-1 text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">Riwayat</h3>
+                      {j.last_error && <p className="text-xs text-brand-700">{tr('hermes.sc.last_err', { err: j.last_error.slice(0, 200) })}</p>}
+                      <h3 className="pt-1 text-[11px] font-semibold tracking-wide text-fg-subtle uppercase">{tr('hermes.sc.history')}</h3>
                       <Runs id={j.id} />
                     </div>
                   )}
@@ -225,12 +231,12 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm?.kind === 'delete' ? 'Hapus jadwal ini?' : 'Jalankan sekarang?'}
-        description={confirm ? `"${confirm.job.name}"${confirm.kind === 'delete' ? ' akan dihapus dari Hermes (juga dari webapp).' : ' dijalankan satu kali di luar jadwal.'}` : undefined}
+        title={confirm?.kind === 'delete' ? tr('hermes.sc.c_del_t') : tr('hermes.sc.c_run_t')}
+        description={confirm ? tr(confirm.kind === 'delete' ? 'hermes.sc.c_del_d' : 'hermes.sc.c_run_d', { name: confirm.job.name }) : undefined}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirm(null)}>
-              Batal
+              {tr('hermes.sc.cancel')}
             </Button>
             <Button
               variant={confirm?.kind === 'delete' ? 'danger' : 'primary'}
@@ -240,7 +246,7 @@ export default function SchedulePanel({ visible }: { visible: boolean }) {
                 if (c) void act(c.job, c.kind);
               }}
             >
-              {confirm?.kind === 'delete' ? 'Hapus' : 'Jalankan'}
+              {confirm?.kind === 'delete' ? tr('hermes.sc.delete') : tr('hermes.sc.run')}
             </Button>
           </>
         }

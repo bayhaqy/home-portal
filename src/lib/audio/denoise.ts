@@ -19,11 +19,14 @@
  * CSP `script-src 'wasm-unsafe-eval'`. Not tied to the camera page: the Hermes voice mode can adopt it as is.
  */
 
+import type { MessageKey } from '@/lib/i18n/core';
+import { ct } from '../../app/camera/lang';
+
 export type DenoiseMode = 'off' | 'standard' | 'strong';
-export const DENOISE_MODES: { id: DenoiseMode; label: string; hint: string }[] = [
-  { id: 'off', label: 'Mati', hint: 'Suara apa adanya.' },
-  { id: 'standard', label: 'Standar', hint: 'Peredam bising bawaan browser.' },
-  { id: 'strong', label: 'Kuat', hint: 'RNNoise (jaringan saraf, jalan di perangkat ini). Menghapus kipas, ketikan, dan dengung.' },
+export const DENOISE_MODES: { id: DenoiseMode; label: MessageKey; hint: MessageKey }[] = [
+  { id: 'off', label: 'camera.dn.off', hint: 'camera.dn.off_h' },
+  { id: 'standard', label: 'camera.dn.standard', hint: 'camera.dn.standard_h' },
+  { id: 'strong', label: 'camera.dn.strong', hint: 'camera.dn.strong_h' },
 ];
 
 const KEY = 'home.audio.denoise';
@@ -116,7 +119,7 @@ export async function createDenoisedStream(input: MediaStream, opts: { mode: Den
   const want = opts.mode;
   if (want !== 'strong') return passthrough(input, want);
   const AC = audioCtor();
-  if (!strongSupported() || !AC) return passthrough(input, 'standard', true, 'Peredam bising Kuat tidak didukung browser ini; memakai Standar.');
+  if (!strongSupported() || !AC) return passthrough(input, 'standard', true, ct()('camera.dn.unsupported'));
   let ctx: AudioContext | null = null;
   try {
     const wasm = await loadWasm();
@@ -161,6 +164,6 @@ export async function createDenoisedStream(input: MediaStream, opts: { mode: Den
     };
   } catch (e) {
     if (ctx) void ctx.close().catch(() => {});
-    return passthrough(input, 'standard', true, `Peredam bising Kuat gagal dimulai (${e instanceof Error ? e.message : 'error'}); memakai Standar.`);
+    return passthrough(input, 'standard', true, ct()('camera.dn.failed', { err: e instanceof Error ? e.message : 'error' }));
   }
 }

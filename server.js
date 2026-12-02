@@ -90,7 +90,7 @@ setInterval(() => common.pruneOld(), 60 * 60 * 1000).unref();
 const HERMES_ON = process.env.HERMES_ENABLED === '1';
 
 // Hermes run manager: tailers keep agent runs alive independent of any browser tab and resume
-// unfinished runs after a restart (docs/HERMES-RUNS.md). A failure here must not take the portal down.
+// unfinished runs after a restart (docs/en/HERMES-RUNS.md). A failure here must not take the portal down.
 if (HERMES_ON) try {
   require('./server/hermes-runs').boot();
 } catch (err) {
@@ -116,6 +116,13 @@ try {
   require('./server/camera').boot();
 } catch (err) {
   console.error('[camera] failed to start:', err && err.message);
+}
+
+// Power sampler (server/power-monitor.js): electricity estimate/measurement of this PC, /power page.
+try {
+  require('./server/power-monitor').boot();
+} catch (err) {
+  console.error('[power] failed to start:', err && err.message);
 }
 
 app.prepare().then(() => {

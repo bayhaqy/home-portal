@@ -3,6 +3,8 @@
 // scaled up, so they stay cheap on an 8 GB laptop or a phone; the rest use GPU-friendly drawImage.
 // Effects keep their own temporal state, so one instance per canvas (stage + each carousel thumbnail).
 
+import { ct, ctag } from './lang';
+import type { MessageKey } from '@/lib/i18n/core';
 export type EffectId = 'normal' | 'night' | 'thermal' | 'glitch' | 'pixel' | 'cinema' | 'ghost' | 'neon' | 'kaleido' | 'privacy';
 
 export interface EffectEnv {
@@ -21,17 +23,17 @@ export interface Effect {
   draw(ctx: CanvasRenderingContext2D, src: CanvasImageSource, w: number, h: number, env: EffectEnv): void;
 }
 
-export const EFFECT_LIST: { id: EffectId; label: string; hint: string }[] = [
-  { id: 'normal', label: 'Normal', hint: 'Tanpa efek' },
-  { id: 'night', label: 'Malam', hint: 'Penglihatan malam hijau fosfor' },
-  { id: 'thermal', label: 'Termal', hint: 'Peta panas palet inframerah' },
-  { id: 'glitch', label: 'Glitch', hint: 'Pecah RGB, makin liar saat ada gerakan' },
-  { id: 'pixel', label: 'Piksel', hint: 'Mosaik retro' },
-  { id: 'cinema', label: 'Sinema', hint: 'Bar lebar, grain film, warna teal-orange' },
-  { id: 'ghost', label: 'Hantu', hint: 'Jejak gerakan menyala merah' },
-  { id: 'neon', label: 'Neon', hint: 'Garis tepi bercahaya' },
-  { id: 'kaleido', label: 'Kaleidoskop', hint: 'Cermin 6 sisi berputar pelan' },
-  { id: 'privacy', label: 'Privasi', hint: 'Area bergerak otomatis dipikselkan' },
+export const EFFECT_LIST: { id: EffectId; label: MessageKey; hint: MessageKey }[] = [
+  { id: 'normal', label: 'camera.fx.normal', hint: 'camera.fx.normal_h' },
+  { id: 'night', label: 'camera.fx.night', hint: 'camera.fx.night_h' },
+  { id: 'thermal', label: 'camera.fx.thermal', hint: 'camera.fx.thermal_h' },
+  { id: 'glitch', label: 'camera.fx.glitch', hint: 'camera.fx.glitch_h' },
+  { id: 'pixel', label: 'camera.fx.pixel', hint: 'camera.fx.pixel_h' },
+  { id: 'cinema', label: 'camera.fx.cinema', hint: 'camera.fx.cinema_h' },
+  { id: 'ghost', label: 'camera.fx.ghost', hint: 'camera.fx.ghost_h' },
+  { id: 'neon', label: 'camera.fx.neon', hint: 'camera.fx.neon_h' },
+  { id: 'kaleido', label: 'camera.fx.kaleido', hint: 'camera.fx.kaleido_h' },
+  { id: 'privacy', label: 'camera.fx.privacy', hint: 'camera.fx.privacy_h' },
 ];
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -523,7 +525,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, i: 
   ctx.shadowColor = 'rgba(0,0,0,0.8)';
   ctx.shadowBlur = 4;
   ctx.fillStyle = '#fff';
-  const stamp = i.now.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
+  const stamp = i.now.toLocaleString(ctag(), { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).replace(/\./g, ':');
   ctx.textAlign = 'right';
   ctx.fillText(stamp, w - pad - arm * 0.5, pad + arm * 0.45);
   ctx.textAlign = 'left';
@@ -546,7 +548,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, i: 
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillText(i.label.toUpperCase(), pad + arm * 0.5, h - pad - arm * 0.45 - fs);
   ctx.textAlign = 'right';
-  ctx.fillText(`GERAK ${i.score.toFixed(1)}%`, w - pad - arm * 0.5, h - pad - arm * 0.45 - fs);
+  ctx.fillText(ct()('camera.hud.motion', { n: i.score.toFixed(1) }), w - pad - arm * 0.5, h - pad - arm * 0.45 - fs);
   if (!i.reduced) {
     const y = ((i.t / 40) % (h + 40)) - 20;
     const g = ctx.createLinearGradient(0, y - 14, 0, y + 14);
@@ -649,7 +651,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, w: number, h: number, f:
   ctx.setLineDash([]);
   ctx.shadowBlur = 0;
 
-  const label = f.known && f.name ? f.name : f.unknown ? 'Tidak dikenal' : 'Mengenali…';
+  const label = f.known && f.name ? f.name : f.unknown ? ct()('camera.hud.unknown') : ct()('camera.hud.identifying');
   const fs = Math.max(11, 13 * u);
   ctx.font = `600 ${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   const padX = 9 * u, ch = fs + 10 * u;

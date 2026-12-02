@@ -9,6 +9,7 @@ import { IconChevronRight } from '@/components/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLightbox } from './Lightbox';
 import { artifactKind, fileName, mediaUrl, type ArtifactKind } from './media';
+import { ht } from './i18n-helper';
 
 export interface RichMediaProps {
   /** https URL, local Hermes path, data:image or an existing /api/hermes/(media|proxy) URL */
@@ -27,11 +28,11 @@ function Actions({ open, download, name, noOpen }: { open: string; download: str
     <span className="flex flex-wrap items-center gap-1.5">
       {!noOpen && (
         <a href={open} target="_blank" rel="noopener noreferrer" className={OPEN}>
-          Buka
+          {ht('hermes.rm.open')}
         </a>
       )}
       <a href={download} download={name} className={OPEN}>
-        Unduh
+        {ht('hermes.rm.dl')}
       </a>
     </span>
   );
@@ -40,7 +41,7 @@ function Actions({ open, download, name, noOpen }: { open: string; download: str
 function Unavailable({ name, href }: { name: string; href?: string }) {
   return (
     <span className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 px-2 text-[11px] text-neutral-500">
-      Tidak dapat ditampilkan:
+      {ht('hermes.rm.unavailable')}
       {href ? (
         <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold text-brand-700 underline">
           {name}
@@ -62,7 +63,7 @@ function ImageView({ src, name, alt, compact }: { src: string; name: string; alt
   if (broken) return <Unavailable name={name} href={url.startsWith('data:') ? undefined : url} />;
   return (
     <span ref={ref} className={`inline-flex max-w-full flex-col gap-1 align-top ${compact ? '' : 'my-1'}`}>
-      <button type="button" onClick={open} aria-label={`Perbesar gambar: ${alt}`} className="cursor-zoom-in rounded-lg text-left focus-visible:outline-2 focus-visible:outline-brand-600">
+      <button type="button" onClick={open} aria-label={ht('hermes.rm.zoom', { alt })} className="cursor-zoom-in rounded-lg text-left focus-visible:outline-2 focus-visible:outline-brand-600">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={url}
@@ -84,8 +85,8 @@ function AudioView({ src, name }: { src: string; name: string }) {
   if (!url || url.startsWith('data:')) return <Unavailable name={name} />;
   return (
     <span className="my-1 flex w-full flex-wrap items-center gap-2">
-      <audio controls preload="metadata" src={url} className="h-10 max-w-full min-w-0 flex-1" aria-label={`Audio ${name}`}>
-        <a href={url}>Putar audio</a>
+      <audio controls preload="metadata" src={url} className="h-10 max-w-full min-w-0 flex-1" aria-label={ht('hermes.rm.audio', { name })}>
+        <a href={url}>{ht('hermes.rm.play')}</a>
       </audio>
       <Actions open={url} download={mediaUrl(src, { download: true })} name={name} />
     </span>
@@ -131,7 +132,7 @@ export function PdfView({ src, name }: { src: string; name: string }) {
       {wide ? (
         <iframe title={`PDF ${name}`} src={url} loading="lazy" className="block h-[min(70vh,40rem)] w-full bg-neutral-100" />
       ) : (
-        <p className="px-3 py-3 text-xs text-neutral-500">Pratinjau PDF tidak tersedia di layar kecil. Gunakan Buka PDF atau Unduh.</p>
+        <p className="px-3 py-3 text-xs text-neutral-500">{ht('hermes.rm.pdf_small')}</p>
       )}
     </div>
   );
@@ -195,7 +196,7 @@ function useRemoteText(url: string, enabled: boolean, max = 2_000_000) {
         const t = await r.text();
         setState({ text: t.length > max ? t.slice(0, max) : t });
       } catch (e) {
-        if ((e as Error).name !== 'AbortError') setState({ error: 'Gagal memuat berkas.' });
+        if ((e as Error).name !== 'AbortError') setState({ error: ht('hermes.rm.load_fail') });
       }
     })();
     return () => ac.abort();
@@ -219,7 +220,7 @@ export function CsvView({ src, name }: { src: string; name: string }) {
         <Actions open={url} download={mediaUrl(src, { download: true })} name={name} />
       </div>
       {error && <p className="px-3 py-2 text-xs text-neutral-500">{error}</p>}
-      {!parsed && !error && <p className="px-3 py-2 text-xs text-neutral-500">Memuat…</p>}
+      {!parsed && !error && <p className="px-3 py-2 text-xs text-neutral-500">{ht('hermes.rm.loading')}</p>}
       {parsed && head && (
         <div className="max-h-80 overflow-auto">
           <table className="min-w-full border-collapse text-xs">
@@ -246,8 +247,8 @@ export function CsvView({ src, name }: { src: string; name: string }) {
           </table>
         </div>
       )}
-      {parsed && !head && <p className="px-3 py-2 text-xs text-neutral-500">Berkas kosong.</p>}
-      {parsed?.truncated && <p className="border-t border-neutral-100 px-3 py-1.5 text-[11px] text-neutral-500">Menampilkan 50 baris pertama. Unduh untuk data lengkap.</p>}
+      {parsed && !head && <p className="px-3 py-2 text-xs text-neutral-500">{ht('hermes.rm.empty')}</p>}
+      {parsed?.truncated && <p className="border-t border-neutral-100 px-3 py-1.5 text-[11px] text-neutral-500">{ht('hermes.rm.first50')}</p>}
     </div>
   );
 }
@@ -269,15 +270,29 @@ export function TextView({ src, name }: { src: string; name: string }) {
       {openState && (
         <div className="max-h-80 overflow-auto bg-white p-3">
           {error && <p className="text-xs text-neutral-500">{error}</p>}
-          {text === undefined && !error && <p className="text-xs text-neutral-500">Memuat…</p>}
+          {text === undefined && !error && <p className="text-xs text-neutral-500">{ht('hermes.rm.loading')}</p>}
           {text !== undefined && (
             <>
               <pre className="font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap">{text.slice(0, MAX)}</pre>
-              {text.length > MAX && <p className="mt-2 text-[11px] text-neutral-500">Dipotong. Unduh untuk isi lengkap.</p>}
+              {text.length > MAX && <p className="mt-2 text-[11px] text-neutral-500">{ht('hermes.rm.cut')}</p>}
             </>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Documents (docx, xlsx, pptx, zip, json ...): a card with a download button (the browser never opens them). */
+export function FileView({ src, name }: { src: string; name: string }) {
+  const download = mediaUrl(src, { download: true });
+  if (!download || download.startsWith('data:')) return <Unavailable name={name} />;
+  return (
+    <div className="my-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2">
+      <span className="min-w-0 truncate text-xs font-semibold" title={name}>
+        {name}
+      </span>
+      <Actions open={download} download={download} name={name} noOpen />
     </div>
   );
 }
@@ -300,7 +315,7 @@ export function RichMedia({ src, kind, name, alt, compact }: RichMediaProps) {
     case 'text':
       return <TextView src={src} name={n} />;
     default:
-      return <span className="font-mono text-[0.85em] text-neutral-500">{n}</span>;
+      return <FileView src={src} name={n} />;
   }
 }
 

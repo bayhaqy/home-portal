@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Switch } from '@/components/ui';
 import { NOTIFY_PREF_KEY } from './useHermesFeed';
 import { ws } from './workspace-api';
+import { ht } from './i18n-helper';
 
 const b64 = (k: string) => {
   const pad = '='.repeat((4 - (k.length % 4)) % 4);
@@ -97,7 +98,7 @@ export default function NotificationToggle() {
   };
 
   const label =
-    view === 'on' ? 'Aktif' : view === 'blocked' ? 'Diblokir browser' : view === 'unsupported' ? 'Tidak didukung' : 'Nonaktif';
+    view === 'on' ? ht('hermes.nt.on') : view === 'blocked' ? ht('hermes.nt.blocked') : view === 'unsupported' ? ht('hermes.nt.unsup') : ht('hermes.nt.off');
 
   return (
     <div className="text-xs text-fg-muted">
@@ -106,14 +107,14 @@ export default function NotificationToggle() {
           checked={view === 'on'}
           disabled={view === 'blocked' || view === 'unsupported'}
           onChange={() => void click()}
-          label={<span className="text-xs text-fg-muted">Notifikasi tugas</span>}
+          label={<span className="text-xs text-fg-muted">{ht('hermes.nt.label')}</span>}
         />
         <span className={view === 'on' ? 'font-medium text-ok' : view === 'blocked' ? 'text-brand-700' : 'text-fg-subtle'}>{label}</span>
       </div>
-      {view === 'on' && push === true && <p className="pb-1 text-[11px] text-fg-subtle">Push aktif: Hermes mengabari tugas selesai, persetujuan, dan kejadian penting walau portal ditutup.</p>}
-      {view === 'on' && push === false && <p className="pb-1 text-[11px] text-fg-subtle">Push ke latar belakang belum bisa dipasang di browser ini; notifikasi hanya saat portal terbuka.</p>}
-      {view === 'blocked' && <p className="pb-1 text-[11px] text-fg-subtle">Izinkan notifikasi di pengaturan situs browser.</p>}
-      {ios && view !== 'on' && <p className="pb-1 text-[11px] text-fg-subtle">iPhone/iPad: notifikasi hanya jalan jika situs dipasang ke Layar Utama (PWA).</p>}
+      {view === 'on' && push === true && <p className="pb-1 text-[11px] text-fg-subtle">{ht('hermes.nt.push_on')}</p>}
+      {view === 'on' && push === false && <p className="pb-1 text-[11px] text-fg-subtle">{ht('hermes.nt.push_no')}</p>}
+      {view === 'blocked' && <p className="pb-1 text-[11px] text-fg-subtle">{ht('hermes.nt.allow')}</p>}
+      {ios && view !== 'on' && <p className="pb-1 text-[11px] text-fg-subtle">{ht('hermes.nt.ios')}</p>}
     </div>
   );
 }

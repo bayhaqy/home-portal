@@ -1,4 +1,5 @@
 // Small browser-side helpers for HermesClient (storage, credential pre-check).
+import { ht } from './i18n-helper';
 
 export function lsGet(k: string): string | null {
   try {
@@ -102,8 +103,8 @@ export async function checkCredential(site: string): Promise<CredCheck | null> {
 }
 
 export const STARTERS: { title: string; text: string }[] = [
-  { title: 'Putar musik di YouTube', text: 'Buka YouTube dan putar playlist lagu pop Indonesia terbaru.' },
-  { title: 'Cek kesehatan laptop', text: 'Cek penggunaan CPU, RAM, dan sisa disk di laptop ini, lalu beri ringkasan singkat.' },
-  { title: 'Ringkas berita', text: 'Ringkas 5 berita teknologi terpenting hari ini beserta sumbernya.' },
-  { title: 'Bersihkan file sementara', text: 'Buat skrip PowerShell yang aman untuk membersihkan folder Temp, tampilkan dulu sebelum dijalankan.' },
+  { get title() { return ht('hermes.st.1.t'); }, get text() { return ht('hermes.st.1.x'); } },
+  { get title() { return ht('hermes.st.2.t'); }, get text() { return ht('hermes.st.2.x'); } },
+  { get title() { return ht('hermes.st.3.t'); }, get text() { return ht('hermes.st.3.x'); } },
+  { get title() { return ht('hermes.st.4.t'); }, get text() { return ht('hermes.st.4.x'); } },
 ];

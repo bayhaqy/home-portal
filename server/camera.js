@@ -8,7 +8,7 @@
 // finalised. Idle = no process = camera LED off. Recordings are cut from the buffer with
 // `-c copy` (no re-encode) into data/camera/rec/<day>/*.mp4 + a jpg thumbnail.
 // Frames never leave this process except through the authenticated routes (src/app/api/camera).
-// See docs/en/GUIDE.md (Camera) and SECURITY.md.
+// See docs/id/GUIDE.id.md (Kamera) and SECURITY.md.
 
 const fs = require('fs');
 const path = require('path');

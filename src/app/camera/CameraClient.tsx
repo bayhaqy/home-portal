@@ -18,6 +18,7 @@ import { Ic } from './Ic';
 import { MicChip, MicPanel, MicStageButton } from './MicControl';
 import { useDeviceMic, useServerListen, useTalk } from './mic-hooks';
 import { TalkChip, TalkPanel } from './TalkPanel';
+import { useT } from '@/lib/i18n/client';
 import { loadDenoiseMode, saveDenoiseMode, type DenoiseMode } from '@/lib/audio/denoise';
 
 type Source = 'server' | 'device';
@@ -59,9 +60,10 @@ const RecTimer = memo(function RecTimer({ since }: { since: number }) {
 });
 
 function Meter({ score }: { score: number }) {
+  const t = useT();
   const lit = Math.min(14, Math.ceil(Math.min(1, score / 12) * 14));
   return (
-    <div className="pointer-events-none absolute top-14 right-3 z-10 flex h-24 flex-col-reverse gap-[3px]" aria-label={`Tingkat gerakan ${score.toFixed(1)} persen`} role="img">
+    <div className="pointer-events-none absolute top-14 right-3 z-10 flex h-24 flex-col-reverse gap-[3px]" aria-label={t('camera.meter_aria', { n: score.toFixed(1) })} role="img">
       {Array.from({ length: 14 }, (_, i) => (
         <span key={i} className={`h-[5px] w-3 rounded-sm transition-colors duration-150 ${i < lit ? (i > 9 ? 'bg-brand-500 shadow-[0_0_6px_rgba(239,68,68,.9)]' : i > 5 ? 'bg-brand-300' : 'bg-white/90') : 'bg-white/15'}`} />
       ))}
@@ -100,6 +102,7 @@ function Toggle({ on, onClick, icon, children }: { on: boolean; onClick: () => v
 }
 
 export default function CameraClient() {
+  const t = useT();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useCameraStatus();
@@ -159,7 +162,7 @@ export default function CameraClient() {
     toastTimer.current = setTimeout(() => setToast(null), err ? 6000 : 3200);
   }, []);
   const bump = useCallback(() => setEventsKey((k) => k + 1), []);
-  const fail = useCallback((e: unknown) => say(e instanceof Error ? e.message : 'Terjadi kesalahan', true), [say]);
+  const fail = useCallback((e: unknown) => say(e instanceof Error ? e.message : t('camera.err.generic'), true), [say, t]);
 
   // ----- server feed: the <img> only has a src while the user is watching -----
   // eslint-disable-next-line react-hooks/immutability -- intentional: React Compiler rule; fixing would alter runtime behaviour
@@ -188,13 +191,13 @@ export default function CameraClient() {
         hiddenAt.current = 0;
         if (watching) {
           setWatching(false);
-          say('Siaran dihentikan karena tab tidak aktif.');
+          say(t('camera.say.stream_stopped'));
         }
       }
     };
     document.addEventListener('visibilitychange', vis);
     return () => document.removeEventListener('visibilitychange', vis);
-  }, [watching, say]);
+  }, [watching, say, t]);
 
   useEffect(() => {
     if (prefs.heat && !heat) api.heatmap(7).then((h) => setHeat(h.grid)).catch(() => {});
@@ -231,7 +234,7 @@ export default function CameraClient() {
       const audio = cand && cand.getAudioTracks().some((t) => t.readyState === 'live') ? cand : null;
       const h = stage.current?.startRecord(audio);
       if (!h) {
-        say('Browser ini tidak mendukung perekaman dari kanvas.', true);
+        say(t('camera.say.no_canvas_rec'), true);
         return;
       }
       recAudio.current = !!audio;
@@ -241,7 +244,7 @@ export default function CameraClient() {
       devFaces.seen.current.unknown.clear();
       setLocal({ since: Date.now(), kind });
     },
-    [source, say, devFaces.seen, devMic.stream, listen.stream],
+    [source, say, t, devFaces.seen, devMic.stream, listen.stream],
   );
 
   const stopLocal = useCallback(async () => {
@@ -253,14 +256,14 @@ export default function CameraClient() {
     const r = await h.stop();
     if (!r || r.durationSec < 1) return;
     try {
-      say('Mengunggah rekaman…');
+      say(t('camera.say.uploading'));
       await uploadBlob(r.blob, { kind: 'clip', src: source === 'server' ? 'server' : 'browser', durationSec: r.durationSec, audio: recAudio.current, score: Math.round(peak.current * 10) / 10, mk: meta?.kind ?? 'manual', people: source === 'device' ? [...devFaces.seen.current.people] : undefined, unknown: source === 'device' ? devFaces.seen.current.unknown.size : undefined });
-      say('Rekaman tersimpan di linimasa.');
+      say(t('camera.say.rec_saved'));
       bump();
     } catch (e) {
       fail(e);
     }
-  }, [source, say, bump, fail, devFaces.seen]);
+  }, [source, say, t, bump, fail, devFaces.seen]);
 
   const fnRef = useRef({ startLocal, stopLocal });
   // eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour
@@ -333,7 +336,7 @@ export default function CameraClient() {
   // ----- actions -----
   const toggleWatch = async () => {
     if (source === 'server') {
-      if (!status?.installed && status) return say('ffmpeg belum terpasang di server (node scripts/install-ffmpeg.js).', true);
+      if (!status?.installed && status) return say(t('camera.say.no_ffmpeg'), true);
       setWatching((w) => !w);
     } else if (dev.active) dev.stop();
     else await dev.start();
@@ -349,10 +352,10 @@ export default function CameraClient() {
         await api.snapshot();
       } else {
         const blob = await stage.current?.snapshotBlob();
-        if (!blob) throw new Error('Belum ada gambar untuk difoto.');
+        if (!blob) throw new Error(t('camera.say.no_image'));
         await uploadBlob(blob, { kind: 'snapshot', src: source === 'server' ? 'server' : 'browser' });
       }
-      say('Foto tersimpan di linimasa.');
+      say(t('camera.say.photo_saved'));
       bump();
     } catch (e) {
       fail(e);
@@ -367,14 +370,14 @@ export default function CameraClient() {
     try {
       if (local) await stopLocal();
       else if (serverRec) {
-        if (serverRec.kind === 'motion') say('Sedang merekam gerakan otomatis; berhenti sendiri setelah gerakan selesai.');
+        if (serverRec.kind === 'motion') say(t('camera.say.auto_rec'));
         else {
           const r = await api.record('stop');
           setStatus(r.status);
-          say('Rekaman dihentikan, sedang diproses…');
+          say(t('camera.say.rec_stopped'));
         }
       } else if (bakeNow) {
-        if (!live) throw new Error('Nyalakan kamera dulu.');
+        if (!live) throw new Error(t('camera.say.turn_on_first'));
         await startLocal('manual');
       } else {
         const r = await api.record('start');
@@ -392,23 +395,23 @@ export default function CameraClient() {
       try {
         const s = await api.arm(!status?.armed);
         setStatus(s);
-        say(s.armed ? 'Siaga aktif: gerakan akan direkam otomatis.' : 'Siaga dimatikan.');
+        say(s.armed ? t('camera.say.armed_on') : t('camera.say.armed_off'));
       } catch (e) {
         fail(e);
       }
     } else if (!dev.active) {
-      say('Nyalakan kamera perangkat dulu.', true);
+      say(t('camera.say.turn_on_device'), true);
     } else {
       gate.current.reset();
       setLocalArmed((v) => !v);
-      say(!localArmed ? 'Siaga perangkat aktif. Biarkan tab ini terbuka.' : 'Siaga dimatikan.');
+      say(!localArmed ? t('camera.say.dev_armed') : t('camera.say.armed_off'));
     }
   };
 
   const saveZones = async (zones: CameraZone[]) => {
     try {
       setStatus(await api.settings({ zones }));
-      say('Zona tersimpan.');
+      say(t('camera.say.zones_saved'));
       setZoneEdit(false);
     } catch (e) {
       fail(e);
@@ -444,7 +447,7 @@ export default function CameraClient() {
   const toggleMic = async () => {
     if (source === 'device') {
       if (devMic.on) devMic.stop();
-      else if ((await devMic.start()) === null) say('Mikrofon tidak bisa dinyalakan. Lihat keterangan di bawah layar.', true);
+      else if ((await devMic.start()) === null) say(t('camera.say.mic_failed'), true);
       return;
     }
     if (micBusy) return;
@@ -452,7 +455,7 @@ export default function CameraClient() {
     try {
       const next = !serverAudio?.enabled;
       setStatus(await api.settings({ audio: next }));
-      say(next ? 'Suara server aktif: mikrofon laptop rumah terbuka saat kamera menyala. Dicatat di log audit.' : 'Suara server dimatikan.');
+      say(next ? t('camera.say.srv_audio_on') : t('camera.say.srv_audio_off'));
     } catch (e) {
       fail(e);
     } finally {
@@ -461,31 +464,31 @@ export default function CameraClient() {
   };
 
   const errorText = source === 'server' ? status?.error : dev.error;
-  const serverPill = status ? (status.recording ? 'Server merekam' : status.armed ? 'Server siaga' : status.running ? 'Server menyala' : 'Server mati') : '…';
+  const serverPill = status ? (status.recording ? t('camera.pill.recording') : status.armed ? t('camera.pill.armed') : status.running ? t('camera.pill.running') : t('camera.pill.off')) : '…';
 
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="page-title">Kamera</h1>
-          <p className="page-sub">Lihat langsung, rekam gerakan otomatis, dan mainkan efeknya.</p>
+          <h1 className="page-title">{t('camera.title')}</h1>
+          <p className="page-sub">{t('camera.sub')}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex ${status?.armed || status?.recording ? 'bg-brand-100 text-brand-800' : 'bg-neutral-100 text-neutral-600'}`}>
             <span className={`h-2 w-2 rounded-full ${status?.recording ? 'animate-pulse bg-brand-600' : status?.armed ? 'bg-brand-600' : status?.running ? 'bg-emerald-500' : 'bg-neutral-400'}`} />
             {serverPill}
           </span>
-          <div role="group" aria-label="Sumber kamera" className="flex rounded-xl bg-neutral-100 p-1">
+          <div role="group" aria-label={t('camera.source_aria')} className="flex rounded-xl bg-neutral-100 p-1">
             {(
               [
-                ['server', 'Server (laptop rumah)', 'server'],
-                ['device', 'Perangkat ini', 'phone'],
+                ['server', t('camera.src.server'), 'server'],
+                ['device', t('camera.src.device'), 'phone'],
               ] as const
             ).map(([id, label, icon]) => (
               <button key={id} type="button" aria-pressed={source === id} onClick={() => setPref('source', id)} className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${source === id ? 'bg-white text-ink-950 shadow-sm' : 'text-neutral-500 hover:text-ink-950'}`}>
                 <Ic name={icon} className="h-4 w-4" />
                 <span className="hidden min-[420px]:inline">{label}</span>
-                <span className="min-[420px]:hidden">{id === 'server' ? 'Server' : 'Perangkat'}</span>
+                <span className="min-[420px]:hidden">{id === 'server' ? t('camera.src.server_short') : t('camera.src.device_short')}</span>
               </button>
             ))}
           </div>
@@ -494,7 +497,7 @@ export default function CameraClient() {
 
       {/* hidden frame sources */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={setImg} alt="" aria-hidden="true" onError={() => { if (watching) { setWatching(false); say('Siaran kamera tidak bisa dibuka.', true); } }} className="pointer-events-none fixed top-0 left-0 h-px w-px opacity-0" />
+      <img ref={setImg} alt="" aria-hidden="true" onError={() => { if (watching) { setWatching(false); say(t('camera.stream_failed'), true); } }} className="pointer-events-none fixed top-0 left-0 h-px w-px opacity-0" />
       <video ref={dev.setVideo} playsInline muted autoPlay aria-hidden="true" className="pointer-events-none fixed top-0 left-0 h-px w-px opacity-0" />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -508,7 +511,7 @@ export default function CameraClient() {
               heat={heat}
               faces={faceItems}
               // eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour
-              label={source === 'server' ? 'Server rumah' : dev.facing === 'user' ? 'Kamera depan' : 'Kamera belakang'}
+              label={source === 'server' ? t('camera.lbl.server') : dev.facing === 'user' ? t('camera.lbl.front') : t('camera.lbl.back')}
               armed={armed}
               recording={!!rec}
               recSince={rec?.since ?? null}
@@ -525,18 +528,18 @@ export default function CameraClient() {
                     <Ic name="power" className="h-8 w-8" />
                   </span>
                   {/* eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour */}
-                  <p className="text-base font-semibold">{source === 'server' ? (watching ? 'Menyambungkan ke kamera server…' : 'Kamera server mati') : dev.active ? 'Menyiapkan kamera…' : 'Kamera perangkat mati'}</p>
+                  <p className="text-base font-semibold">{source === 'server' ? (watching ? t('camera.off.connecting') : t('camera.off.server_off')) : dev.active ? t('camera.off.preparing') : t('camera.off.dev_off')}</p>
                   <p className="max-w-sm text-xs text-neutral-300">
                     {errorText
                       ? errorText
                       : source === 'server'
                         ? status?.armed
-                          ? 'Mode Siaga aktif: kamera di laptop menyala dan merekam saat ada gerakan. Siaran baru dikirim ke layar ini setelah Anda menyalakannya.'
-                          : 'Kamera di laptop rumah hanya menyala saat Anda menonton atau mode Siaga aktif.'
-                        : 'Gambar dari kamera perangkat ini tidak dikirim ke mana pun kecuali Anda merekam atau mengambil foto.'}
+                          ? t('camera.off.armed')
+                          : t('camera.off.server')
+                        : t('camera.off.device')}
                   </p>
                   <button type="button" onClick={toggleWatch} className="btn-primary mt-1 px-6">
-                    <Ic name="power" className="h-4 w-4" /> Nyalakan kamera
+                    <Ic name="power" className="h-4 w-4" /> {t('camera.turn_on')}
                   </button>
                 </div>
               )}
@@ -562,7 +565,7 @@ export default function CameraClient() {
                     {talkOpen && <TalkChip transmitting={talk.transmitting} level={talk.level} />}
                     {armed && (
                       <span className="flex items-center gap-1 rounded-full bg-brand-600/90 px-2.5 py-1">
-                        <Ic name="shield" className="h-3.5 w-3.5" /> SIAGA
+                        <Ic name="shield" className="h-3.5 w-3.5" /> {t('camera.standby_badge')}
                       </span>
                     )}
                     {rec && (
@@ -578,13 +581,13 @@ export default function CameraClient() {
 
               {/* top-right tools */}
               <div className="absolute top-3 right-3 z-10 flex gap-1.5">
-                <button type="button" aria-label="Atur zona gerakan" onClick={() => settings && setZoneEdit(true)} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65">
+                <button type="button" aria-label={t('camera.btn.zones')} onClick={() => settings && setZoneEdit(true)} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65">
                   <Ic name="zone" className="h-[18px] w-[18px]" />
                 </button>
-                <button type="button" aria-label="Pengenalan wajah" onClick={() => status && setFacesOpen(true)} className={`flex h-10 w-10 items-center justify-center rounded-full text-white backdrop-blur ${facesReady && prefs.faces ? 'bg-brand-600/90 hover:bg-brand-700' : 'bg-black/45 hover:bg-black/65'}`}>
+                <button type="button" aria-label={t('camera.btn.faces')} onClick={() => status && setFacesOpen(true)} className={`flex h-10 w-10 items-center justify-center rounded-full text-white backdrop-blur ${facesReady && prefs.faces ? 'bg-brand-600/90 hover:bg-brand-700' : 'bg-black/45 hover:bg-black/65'}`}>
                   <Ic name="face" className="h-[18px] w-[18px]" />
                 </button>
-                <button type="button" aria-label="Pengaturan kamera" onClick={() => status && setSettingsOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65">
+                <button type="button" aria-label={t('camera.btn.settings')} onClick={() => status && setSettingsOpen(true)} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur hover:bg-black/65">
                   <Ic name="gear" className="h-[18px] w-[18px]" />
                 </button>
               </div>
@@ -593,22 +596,22 @@ export default function CameraClient() {
               <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-3 pt-12 pb-3">
                 <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
                   <div className="flex items-end gap-2">
-                    <RoundBtn label={live ? 'Matikan kamera' : 'Nyalakan kamera'} caption={live ? 'Matikan' : 'Nyalakan'} on={live} onClick={toggleWatch} size="sm">
+                    <RoundBtn label={live ? t('camera.btn.off') : t('camera.turn_on')} caption={live ? t('camera.cap.off') : t('camera.cap.on')} on={live} onClick={toggleWatch} size="sm">
                       <Ic name="power" />
                     </RoundBtn>
                     <MicStageButton on={source === 'device' ? devMic.on : !!serverAudio?.enabled} level={micLevel} onClick={toggleMic} disabled={micBusy || (source === 'server' && !status)} />
                   </div>
                   <div className="flex items-end gap-3 sm:gap-5">
-                    <RoundBtn label={armed ? 'Matikan siaga' : 'Aktifkan siaga (rekam otomatis saat ada gerakan)'} caption="Siaga" on={armed} onClick={toggleArm}>
+                    <RoundBtn label={armed ? t('camera.btn.armed_off') : t('camera.btn.armed_on')} caption={t('camera.cap.standby')} on={armed} onClick={toggleArm}>
                       <Ic name="shield" />
                     </RoundBtn>
-                    <button type="button" aria-label="Ambil foto" onClick={shutter} disabled={busy === 'shutter'} className="group flex flex-col items-center gap-1 disabled:opacity-60">
+                    <button type="button" aria-label={t('camera.btn.photo')} onClick={shutter} disabled={busy === 'shutter'} className="group flex flex-col items-center gap-1 disabled:opacity-60">
                       <span className="flex h-16 w-16 items-center justify-center rounded-full border-[3px] border-white p-1 transition active:scale-90">
                         <span className="h-full w-full rounded-full bg-white transition group-hover:bg-neutral-200" />
                       </span>
-                      <span className="text-[10px] font-semibold text-white/85">Foto</span>
+                      <span className="text-[10px] font-semibold text-white/85">{t('camera.cap.photo')}</span>
                     </button>
-                    <RoundBtn label={rec ? 'Hentikan rekaman' : 'Mulai rekam'} caption={rec ? 'Stop' : 'Rekam'} tone="red" on={!!rec} onClick={toggleRecord} disabled={busy === 'rec'}>
+                    <RoundBtn label={rec ? t('camera.btn.stop_rec') : t('camera.btn.start_rec')} caption={rec ? t('camera.cap.stop') : t('camera.cap.rec')} tone="red" on={!!rec} onClick={toggleRecord} disabled={busy === 'rec'}>
                       {rec ? <Ic name="stop" /> : <Ic name="rec" className="h-6 w-6" />}
                     </RoundBtn>
                   </div>
@@ -616,11 +619,11 @@ export default function CameraClient() {
                     {/* eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour */}
                     {source === 'device' && dev.multi && (
                       // eslint-disable-next-line react-hooks/refs -- intentional: React Compiler rule; fixing would alter runtime behaviour
-                      <RoundBtn label="Balik kamera depan/belakang" caption="Balik" onClick={dev.flip} size="sm">
+                      <RoundBtn label={t('camera.btn.flip')} caption={t('camera.cap.flip')} onClick={dev.flip} size="sm">
                         <Ic name="flip" />
                       </RoundBtn>
                     )}
-                    <RoundBtn label="Layar penuh" caption="Penuh" onClick={fullscreen} size="sm">
+                    <RoundBtn label={t('camera.btn.fullscreen')} caption={t('camera.cap.full')} onClick={fullscreen} size="sm">
                       <Ic name="full" />
                     </RoundBtn>
                   </div>
@@ -640,15 +643,15 @@ export default function CameraClient() {
           <TalkPanel talk={talk} status={status?.talk} denoise={denoise} onDenoise={setDenoise} holdOpen={holdOpen} onHoldOpen={setHoldOpen} />
 
           <div className="card p-3! sm:p-4!">
-            <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label="Lapisan tampilan">
+            <div className="mb-2 flex flex-wrap items-center gap-1.5" aria-label={t('camera.layers')}>
               <Toggle on={prefs.hud} onClick={() => setPref('hud', !prefs.hud)} icon="hud">HUD</Toggle>
-              <Toggle on={prefs.box} onClick={() => setPref('box', !prefs.box)} icon="box">Kotak gerak</Toggle>
-              <Toggle on={prefs.faces && facesReady} onClick={() => (facesReady ? setPref('faces', !prefs.faces) : setFacesOpen(true))} icon="face">Wajah</Toggle>
-              <Toggle on={prefs.heat} onClick={() => setPref('heat', !prefs.heat)} icon="heat">Peta panas 7 hari</Toggle>
-              {source === 'server' && <Toggle on={prefs.bake} onClick={() => setPref('bake', !prefs.bake)} icon="rec">Efek ikut direkam</Toggle>}
+              <Toggle on={prefs.box} onClick={() => setPref('box', !prefs.box)} icon="box">{t('camera.tg.box')}</Toggle>
+              <Toggle on={prefs.faces && facesReady} onClick={() => (facesReady ? setPref('faces', !prefs.faces) : setFacesOpen(true))} icon="face">{t('camera.tg.faces')}</Toggle>
+              <Toggle on={prefs.heat} onClick={() => setPref('heat', !prefs.heat)} icon="heat">{t('camera.tg.heat')}</Toggle>
+              {source === 'server' && <Toggle on={prefs.bake} onClick={() => setPref('bake', !prefs.bake)} icon="rec">{t('camera.tg.bake')}</Toggle>}
             </div>
             <EffectCarousel value={effect} onChange={(id) => setPref('effect', id)} el={el} live={live} />
-            {source === 'server' && fxOn && prefs.bake && watching && <p className="mt-1 text-xs text-neutral-500">Rekaman dan foto dari layar ini membawa efek dan HUD (dikirim dari browser, kualitas sama dengan siaran).</p>}
+            {source === 'server' && fxOn && prefs.bake && watching && <p className="mt-1 text-xs text-neutral-500">{t('camera.bake_note')}</p>}
           </div>
         </div>
 

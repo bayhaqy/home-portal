@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import '@xterm/xterm/css/xterm.css';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
 import {
   TermSession,
   probeCaps,
@@ -22,8 +24,6 @@ const LS_KEYS = 'portal.term.keys';
 const FONT_MIN = 9;
 const FONT_MAX = 28;
 const TITLE_MAX = 40;
-const BROKER_HINT =
-  'Mode administrator belum aktif — jalankan scripts/register-elevated-broker.ps1 sebagai administrator';
 
 const SHELL_LABEL: Record<ShellId, string> = {
   powershell: 'PowerShell',
@@ -33,12 +33,12 @@ const SHELL_LABEL: Record<ShellId, string> = {
   sh: 'sh',
 };
 
-const STATUS_TEXT: Record<TabStatus, string> = {
-  connecting: 'Menyambung…',
-  connected: 'Tersambung',
-  reconnecting: 'Menyambung ulang…',
-  disconnected: 'Terputus',
-  exited: 'Selesai',
+const STATUS_TEXT: Record<TabStatus, MessageKey> = {
+  connecting: 'terminal.status.connecting',
+  connected: 'terminal.status.connected',
+  reconnecting: 'terminal.status.reconnecting',
+  disconnected: 'terminal.status.disconnected',
+  exited: 'terminal.status.exited',
 };
 
 const STATUS_DOT: Record<TabStatus, string> = {
@@ -123,6 +123,7 @@ const I = {
 
 /* -------------------------------------------------------------- component */
 export default function TerminalClient({ canElevate }: { canElevate: boolean }) {
+  const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const tabStripRef = useRef<HTMLDivElement>(null);
@@ -209,12 +210,13 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
         fontSize: fontRef.current,
         onChange: onSessionChange,
         transformInput,
+        t,
       });
       sessionsRef.current.set(meta.key, s);
       s.connect();
       return s;
     },
-    [onSessionChange, transformInput],
+    [onSessionChange, transformInput, t],
   );
 
   const refreshCaps = useCallback(async (force = false) => {
@@ -229,7 +231,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
     (shell: ShellId, elevated: boolean) => {
       const current = tabsRef.current;
       if (current.length >= caps.maxTabs) {
-        flash(`Maksimal ${caps.maxTabs} tab`);
+        flash(t('terminal.max_tabs', { n: caps.maxTabs }));
         return;
       }
       const base = `${SHELL_LABEL[shell]}${elevated ? ' (Admin)' : ''}`;
@@ -243,7 +245,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
       setMenuOpen(false);
       createSession(meta); // shown by the active-tab effect after commit
     },
-    [caps.maxTabs, createSession, flash],
+    [caps.maxTabs, createSession, flash, t],
   );
 
   const closeTab = useCallback((key: string | null) => {
@@ -280,24 +282,24 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
     const s = activeSession();
     const sel = s?.term.getSelection() ?? '';
     if (!sel) {
-      flash('Pilih teks dulu');
+      flash(t('terminal.select_first'));
       return;
     }
     if (!navigator.clipboard) {
-      flash('Clipboard tidak tersedia');
+      flash(t('terminal.no_clipboard'));
       return;
     }
     navigator.clipboard.writeText(sel).then(
-      () => flash('Disalin'),
-      () => flash('Gagal menyalin'),
+      () => flash(t('terminal.copied')),
+      () => flash(t('terminal.copy_failed')),
     );
-  }, [activeSession, flash]);
+  }, [activeSession, flash, t]);
 
   const doPaste = useCallback(() => {
     const s = activeSession();
     if (!s) return;
     if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
-      flash('Tempel tidak didukung — gunakan tekan lama / Ctrl+V');
+      flash(t('terminal.paste_unsupported'));
       return;
     }
     navigator.clipboard.readText().then(
@@ -305,9 +307,9 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
         if (text) s.term.paste(text);
         s.term.focus();
       },
-      () => flash('Izin clipboard ditolak'),
+      () => flash(t('terminal.clip_denied')),
     );
-  }, [activeSession, flash]);
+  }, [activeSession, flash, t]);
 
   const changeFont = useCallback((delta: number) => {
     const size = Math.min(FONT_MAX, Math.max(FONT_MIN, fontRef.current + delta));
@@ -483,7 +485,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
 
   const active = tabs.find((t) => t.key === activeKey) ?? null;
   const elevatedUsable = caps.elevated.allowed && caps.elevated.available;
-  const elevatedHint = !caps.elevated.allowed ? 'Khusus admin dengan MFA aktif' : BROKER_HINT;
+  const elevatedHint = !caps.elevated.allowed ? t('terminal.admin_only') : t('terminal.broker_hint');
   const atLimit = tabs.length >= caps.maxTabs;
 
   /* ---- extra keys ---- */
@@ -510,40 +512,40 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
         <div
           ref={tabStripRef}
           role="tablist"
-          aria-label="Tab terminal"
+          aria-label={t('terminal.tabs_aria')}
           className="flex min-w-0 flex-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {tabs.map((t) => {
-            const isActive = t.key === activeKey;
+          {tabs.map((tab) => {
+            const isActive = tab.key === activeKey;
             return (
               <div
-                key={t.key}
-                data-tab={t.key}
+                key={tab.key}
+                data-tab={tab.key}
                 role="tab"
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
-                onClick={() => setActiveKey(t.key)}
-                onDoubleClick={() => startRename(t.key)}
-                onPointerDown={(e) => onTabPointerDown(e, t.key)}
+                onClick={() => setActiveKey(tab.key)}
+                onDoubleClick={() => startRename(tab.key)}
+                onPointerDown={(e) => onTabPointerDown(e, tab.key)}
                 onPointerUp={cancelLongPress}
                 onPointerCancel={cancelLongPress}
                 onPointerLeave={cancelLongPress}
                 onContextMenu={(e) => e.preventDefault()}
-                title={`${t.title} — ${STATUS_TEXT[t.status]}${t.elevated ? ' — Administrator' : ''}`}
+                title={`${tab.title} — ${t(STATUS_TEXT[tab.status])}${tab.elevated ? ' — Administrator' : ''}`}
                 className={`group relative flex h-11 max-w-[14rem] shrink-0 cursor-pointer items-center gap-2 border-r border-ink-700 pr-1 pl-3 text-sm select-none ${
                   isActive ? 'bg-ink-950 text-white' : 'text-neutral-400 hover:bg-ink-800 hover:text-neutral-100'
                 }`}
               >
                 {isActive && (
-                  <span className={`absolute inset-x-0 top-0 h-0.5 ${t.elevated ? 'bg-brand-500' : 'bg-brand-600'}`} />
+                  <span className={`absolute inset-x-0 top-0 h-0.5 ${tab.elevated ? 'bg-brand-500' : 'bg-brand-600'}`} />
                 )}
-                <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[t.status]}`} aria-hidden="true" />
-                {t.elevated && (
+                <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[tab.status]}`} aria-hidden="true" />
+                {tab.elevated && (
                   <span className="shrink-0 text-brand-500" aria-label="Administrator">
                     <Icon d={I.shield} className="h-3.5 w-3.5" />
                   </span>
                 )}
-                {renaming === t.key ? (
+                {renaming === tab.key ? (
                   <input
                     autoFocus
                     value={renameValue}
@@ -557,19 +559,19 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
                       else if (e.key === 'Escape') setRenaming(null);
                     }}
                     className="w-32 rounded border border-brand-600 bg-ink-950 px-1 py-0.5 text-base text-white outline-none sm:text-sm"
-                    aria-label="Nama tab"
+                    aria-label={t('terminal.tab_name')}
                   />
                 ) : (
-                  <span className="truncate">{t.title}</span>
+                  <span className="truncate">{tab.title}</span>
                 )}
                 <button
                   type="button"
-                  aria-label={`Tutup ${t.title}`}
-                  title="Tutup tab (Ctrl+Shift+W)"
+                  aria-label={t('terminal.close_aria', { title: tab.title })}
+                  title={t('terminal.close_tab_title')}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    closeTab(t.key);
+                    closeTab(tab.key);
                   }}
                   className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-ink-700 hover:text-white"
                 >
@@ -586,7 +588,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
             type="button"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            title="Tab baru (Ctrl+Shift+T)"
+            title={t('terminal.new_tab_title')}
             disabled={atLimit}
             onClick={() => {
               setMenuOpen((o) => !o);
@@ -600,7 +602,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
             <>
               <button
                 type="button"
-                aria-label="Tutup menu"
+                aria-label={t('terminal.close_menu')}
                 className="fixed inset-0 z-20 cursor-default"
                 onClick={() => setMenuOpen(false)}
               />
@@ -608,7 +610,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
                 role="menu"
                 className="absolute top-full right-1 z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-ink-700 bg-ink-900 py-1 shadow-2xl"
               >
-                <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">Tab baru</p>
+                <p className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">{t('terminal.new_tab')}</p>
                 {caps.shells.map((s) => (
                   <button
                     key={s.id}
@@ -643,12 +645,12 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
                   <p className="mx-3 my-2 rounded-lg border border-brand-800 bg-brand-900/30 p-2 text-xs leading-snug text-brand-200">
                     {caps.elevated.allowed ? (
                       <>
-                        Mode administrator belum aktif — jalankan{' '}
-                        <code className="font-mono text-brand-100">scripts/register-elevated-broker.ps1</code> sebagai
-                        administrator.
+                        {t('terminal.broker_a')}{' '}
+                        <code className="font-mono text-brand-100">scripts/register-elevated-broker.ps1</code>{' '}
+                        {t('terminal.broker_b')}
                       </>
                     ) : (
-                      'Tab administrator hanya untuk admin dengan MFA aktif.'
+                      t('terminal.admin_tabs_only')
                     )}
                   </p>
                 )}
@@ -664,7 +666,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
           <>
             <span className={`h-2 w-2 rounded-full ${STATUS_DOT[active.status]}`} aria-hidden="true" />
             <span className="text-neutral-300" aria-live="polite">
-              {STATUS_TEXT[active.status]}
+              {t(STATUS_TEXT[active.status])}
             </span>
             {active.elevated && (
               <span className="badge ml-1 bg-brand-600 text-white">
@@ -674,24 +676,24 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
             )}
           </>
         ) : (
-          <span className="text-neutral-500">Tidak ada tab</span>
+          <span className="text-neutral-500">{t('terminal.no_tab')}</span>
         )}
         <div className="ml-auto flex items-center gap-0.5">
-          <ToolBtn title="Perkecil huruf" onClick={() => changeFont(-1)}>
+          <ToolBtn title={t('terminal.font_down')} onClick={() => changeFont(-1)}>
             <span className="font-mono text-[11px]">A−</span>
           </ToolBtn>
           <span className="w-6 text-center font-mono text-[11px] text-neutral-500">{fontSize}</span>
-          <ToolBtn title="Perbesar huruf" onClick={() => changeFont(1)}>
+          <ToolBtn title={t('terminal.font_up')} onClick={() => changeFont(1)}>
             <span className="font-mono text-[13px]">A+</span>
           </ToolBtn>
-          <ToolBtn title="Salin (Ctrl+Shift+C)" onClick={doCopy}>
+          <ToolBtn title={t('terminal.copy')} onClick={doCopy}>
             <Icon d={I.copy} />
           </ToolBtn>
-          <ToolBtn title="Tempel (Ctrl+Shift+V)" onClick={doPaste}>
+          <ToolBtn title={t('terminal.paste')} onClick={doPaste}>
             <Icon d={I.paste} />
           </ToolBtn>
           <ToolBtn
-            title="Tombol ekstra"
+            title={t('terminal.extra_keys')}
             on={showKeys}
             onClick={() => {
               const next = !showKeys;
@@ -709,7 +711,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
               className="ml-1 flex h-8 items-center gap-1 rounded-lg border border-ink-700 px-2 text-neutral-200 hover:border-brand-600 hover:text-white disabled:opacity-40"
             >
               <Icon d={I.refresh} className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{active.status === 'exited' ? 'Mulai ulang' : 'Sambung ulang'}</span>
+              <span className="hidden sm:inline">{active.status === 'exited' ? t('terminal.restart') : t('terminal.reconnect')}</span>
             </button>
           )}
         </div>
@@ -722,7 +724,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
           <span className="min-w-0 flex-1">{active.error.message}</span>
           {active.error.code !== 'session_expired' && (
             <button type="button" onClick={() => sessionsRef.current.get(active.key)?.reconnect()} className="btn-primary btn-sm">
-              Coba lagi
+              {t('terminal.retry')}
             </button>
           )}
           {active.error.code === 'session_expired' && (
@@ -731,7 +733,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
             </a>
           )}
           <button type="button" onClick={() => closeTab(active.key)} className="btn-sm btn border border-brand-700 text-brand-100 hover:bg-brand-900/60">
-            Tutup tab
+            {t('terminal.close_tab')}
           </button>
         </div>
       )}
@@ -749,7 +751,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
         {loaded && tabs.length === 0 && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
             <Icon d={I.terminal} className="h-10 w-10 text-brand-600" />
-            <p className="text-sm text-neutral-400">Belum ada tab terminal.</p>
+            <p className="text-sm text-neutral-400">{t('terminal.empty')}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" className="btn-primary" onClick={() => openTab('powershell', false)}>
                 PowerShell
@@ -761,7 +763,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
           </div>
         )}
         {!loaded && (
-          <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">Memuat terminal…</div>
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">{t('terminal.loading')}</div>
         )}
         {toast && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-ink-700 px-3 py-1.5 text-xs text-white shadow-lg">
@@ -775,8 +777,8 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
         <div className="flex shrink-0 gap-1 overflow-x-auto border-t border-ink-700 bg-ink-900 px-1 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <KeyBtn label="Esc" onPress={() => sendExtra('esc')} />
           <KeyBtn label="Tab" onPress={() => sendExtra('tab')} />
-          <KeyBtn label="Ctrl" on={ctrlLatch} title="Ctrl (sekali)" onPress={() => setLatch(!latchRef.current.ctrl, latchRef.current.alt)} />
-          <KeyBtn label="Alt" on={altLatch} title="Alt (sekali)" onPress={() => setLatch(latchRef.current.ctrl, !latchRef.current.alt)} />
+          <KeyBtn label="Ctrl" on={ctrlLatch} title={t('terminal.ctrl_once')} onPress={() => setLatch(!latchRef.current.ctrl, latchRef.current.alt)} />
+          <KeyBtn label="Alt" on={altLatch} title={t('terminal.alt_once')} onPress={() => setLatch(latchRef.current.ctrl, !latchRef.current.alt)} />
           <KeyBtn label="^C" wide title="Ctrl+C" onPress={() => { setLatch(false, false); activeSession()?.sendInput('\x03'); }} />
           <KeyBtn label="↑" onPress={() => sendExtra('up')} />
           <KeyBtn label="↓" onPress={() => sendExtra('down')} />

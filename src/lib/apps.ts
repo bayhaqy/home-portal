@@ -45,7 +45,7 @@ function defaultApps(): { name: string; url: string; description: string; catego
     {
       name: brandName(),
       url: origin || `http://localhost:${Number(process.env.HOME_PORT) || 3101}`,
-      description: 'Main portal: terminal, Remote Desktop and user management.',
+      description: 'Portal utama — terminal, Remote Desktop, dan manajemen user.',
       category: 'Portal',
       sort_order: 1,
     },

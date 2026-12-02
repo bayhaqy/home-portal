@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard } from '@/lib/hermes';
 import { hermesRuns } from '@/lib/hermes-runs';
 import type { SendMode } from '@/lib/hermes-run-types';
@@ -13,14 +14,15 @@ const MODES = new Set(['auto', 'queue', 'steer', 'interrupt']);
 /**
  * POST /api/hermes/runs {sessionId, message, mode?, model?, provider?, effort?, images?, title?}
  * Starts (or queues / steers / interrupts) an agent run that keeps going server-side, independent
- * of this request and of any browser (docs/HERMES-RUNS.md). -> {runId, sessionId, status, mode}
+ * of this request and of any browser (docs/en/HERMES-RUNS.md). -> {runId, sessionId, status, mode}
  * Input validation lives in the manager (server/hermes-runs.js) so every entry point shares it.
  */
 export async function POST(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating: true });
   if (g.res) return g.res;
   const body = await readJson(req);
-  if (typeof body.sessionId !== 'string') return NextResponse.json({ error: 'sessionId wajib diisi' }, { status: 400 });
+  if (typeof body.sessionId !== 'string') return NextResponse.json({ error: tr('hermes.api.session_id_required') }, { status: 400 });
   const mode: SendMode = typeof body.mode === 'string' && MODES.has(body.mode) ? (body.mode as SendMode) : 'auto';
   const message = typeof body.message === 'string' ? body.message : '';
   const images = Array.isArray(body.images)
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json(out, { status: 202 });
   } catch (e) {
-    return failResponse(e);
+    return failResponse(e, req);
   }
 }
 

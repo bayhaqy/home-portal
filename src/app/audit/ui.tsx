@@ -120,14 +120,15 @@ export function formatTime(iso: string | null | undefined, tag = 'en-GB'): strin
   });
 }
 
-export function formatDuration(startIso: string, endIso: string | null): string {
-  if (!endIso) return 'Aktif';
+export function formatDuration(startIso: string, endIso: string | null, locale: 'en' | 'id' = 'id'): string {
+  const u = locale === 'en' ? { s: 's', m: 'm', h: 'h', active: 'Active' } : { s: 'dtk', m: 'mnt', h: 'jam', active: 'Aktif' };
+  if (!endIso) return u.active;
   const s = Math.max(0, Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 1000));
-  if (s < 60) return `${s} dtk`;
+  if (s < 60) return `${s} ${u.s}`;
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} mnt ${s % 60} dtk`;
+  if (m < 60) return `${m} ${u.m} ${s % 60} ${u.s}`;
   const h = Math.floor(m / 60);
-  return `${h} jam ${m % 60} mnt`;
+  return `${h} ${u.h} ${m % 60} ${u.m}`;
 }
 
 export function formatBytes(n: number): string {

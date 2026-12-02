@@ -39,6 +39,7 @@ const NAV_KEYS: Record<string, MessageKey> = {
   '/camera': 'nav.label.camera',
   '/vault': 'nav.label.vault',
   '/trading': 'nav.label.trading',
+  '/power': 'power.nav',
   '/applications': 'nav.label.applications',
   '/audit': 'nav.label.audit',
   '/users': 'nav.label.users',

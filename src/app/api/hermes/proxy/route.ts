@@ -1,6 +1,8 @@
 import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard } from '@/lib/hermes';
+import type { TFn } from '@/lib/i18n/core';
 import {
   LIMITS,
   ProxyError,
@@ -51,19 +53,20 @@ function headersFor(type: string, name: string, download: boolean): Record<strin
   };
 }
 
-const fail = (e: unknown) => {
+const fail = (e: unknown, tr: TFn) => {
   if (e instanceof ProxyError) {
     if (e.status >= 500) console.error('[hermes.proxy]', e.status, e.message);
-    return NextResponse.json({ error: e.status >= 500 ? 'Gagal mengambil berkas.' : e.message }, { status: e.status });
+    return NextResponse.json({ error: e.status >= 500 ? tr('hermes.api.proxy_fail') : e.message }, { status: e.status });
   }
   console.error('[hermes.proxy] unexpected', e instanceof Error ? e.message : 'error');
-  return NextResponse.json({ error: 'Gagal mengambil berkas.' }, { status: 502 });
+  return NextResponse.json({ error: tr('hermes.api.proxy_fail') }, { status: 502 });
 };
 
 export async function GET(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
-  if (rateLimited(g.user.id)) return NextResponse.json({ error: 'Terlalu banyak permintaan media. Coba lagi sebentar.' }, { status: 429, headers: { 'Retry-After': '30' } });
+  if (rateLimited(g.user.id)) return NextResponse.json({ error: tr('hermes.api.proxy_rate') }, { status: 429, headers: { 'Retry-After': '30' } });
 
   const raw = req.nextUrl.searchParams.get('url') ?? '';
   const download = req.nextUrl.searchParams.get('download') === '1';
@@ -75,7 +78,7 @@ export async function GET(req: NextRequest) {
     if (hit) return new Response(new Uint8Array(hit.data), { status: 200, headers: { ...headersFor(hit.type, hit.name, download), 'Content-Length': String(hit.data.length) } });
   }
 
-  if (!acquireSlot()) return NextResponse.json({ error: 'Server sedang sibuk mengambil media. Coba lagi.' }, { status: 429, headers: { 'Retry-After': '5' } });
+  if (!acquireSlot()) return NextResponse.json({ error: tr('hermes.api.proxy_busy') }, { status: 429, headers: { 'Retry-After': '5' } });
   let released = false;
   let streaming = false;
   const release = () => {
@@ -91,7 +94,7 @@ export async function GET(req: NextRequest) {
     const cls = classifyType(res.headers['content-type']);
     if (!cls) {
       res.destroy();
-      throw new ProxyError(415, 'Jenis berkas tidak diizinkan.');
+      throw new ProxyError(415, tr('hermes.api.proxy_type'));
     }
     const name = safeFilename(finalUrl.pathname, cls.type, cls.ext);
     const declared = Number(res.headers['content-length'] ?? NaN);
@@ -101,18 +104,18 @@ export async function GET(req: NextRequest) {
       const cap = cls.family === 'image' ? LIMITS.image : cls.family === 'pdf' ? LIMITS.pdf : LIMITS.text;
       if (Number.isFinite(declared) && declared > cap) {
         res.destroy();
-        throw new ProxyError(413, 'Berkas terlalu besar.');
+        throw new ProxyError(413, tr('hermes.api.proxy_big'));
       }
       const data = await readCapped(res, cap);
       let type = cls.type;
       if (cls.family === 'text') {
-        if (!looksLikeText(data)) throw new ProxyError(415, 'Isi berkas bukan teks.');
+        if (!looksLikeText(data)) throw new ProxyError(415, tr('hermes.api.proxy_text'));
         type = `${cls.type}; charset=utf-8`;
       } else {
         const sniffed = sniffType(data);
-        if (!sniffed) throw new ProxyError(415, 'Isi berkas tidak sesuai jenisnya.');
+        if (!sniffed) throw new ProxyError(415, tr('hermes.api.proxy_mismatch'));
         // The bytes decide: image header must be an image, PDF a PDF.
-        if ((cls.family === 'pdf') !== (sniffed === 'application/pdf')) throw new ProxyError(415, 'Isi berkas tidak sesuai jenisnya.');
+        if ((cls.family === 'pdf') !== (sniffed === 'application/pdf')) throw new ProxyError(415, tr('hermes.api.proxy_mismatch'));
         type = sniffed;
       }
       const finalName = type.startsWith('image/') || type === 'application/pdf' ? safeFilename(finalUrl.pathname, type, classifyType(type)?.ext ?? cls.ext) : name;
@@ -123,7 +126,7 @@ export async function GET(req: NextRequest) {
     // ---- streamed families: video / audio (Range passthrough, 200 MB cap)
     if (Number.isFinite(declared) && declared > LIMITS.stream) {
       res.destroy();
-      throw new ProxyError(413, 'Berkas terlalu besar.');
+      throw new ProxyError(413, tr('hermes.api.proxy_big'));
     }
     const h = headersFor(cls.type, name, download);
     h['Accept-Ranges'] = res.headers['accept-ranges'] === 'bytes' ? 'bytes' : 'none';
@@ -142,7 +145,7 @@ export async function GET(req: NextRequest) {
     return new Response(stream, { status, headers: h });
   } catch (e) {
     release();
-    return fail(e);
+    return fail(e, tr);
   } finally {
     if (!streaming) release();
   }

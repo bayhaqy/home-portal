@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { gatewayDown, hermesAudit, hermesFetch, hermesGuard, redactJson, redactSecrets, validSessionId } from '@/lib/hermes';
 import { safeFilename, toMarkdown, type ExportMessage, type ExportSession } from '@/lib/hermes-export';
 
@@ -10,16 +11,17 @@ const MAX_PAGES = 100;
 
 /** GET /api/hermes/sessions/:id/export?format=md|json — full transcript as an attachment. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   const { id } = await params;
-  if (!validSessionId(id)) return NextResponse.json({ error: 'ID sesi tidak valid' }, { status: 400 });
+  if (!validSessionId(id)) return NextResponse.json({ error: tr('hermes.api.bad_session_id') }, { status: 400 });
   const format = req.nextUrl.searchParams.get('format') === 'json' ? 'json' : 'md';
   try {
     const sres = await hermesFetch(`/api/sessions/${encodeURIComponent(id)}`, { timeoutMs: 8000 });
     if (!sres.ok) {
       return NextResponse.json(
-        { error: sres.status === 404 ? 'Sesi tidak ditemukan' : `Hermes HTTP ${sres.status}` },
+        { error: sres.status === 404 ? tr('hermes.api.session_nf') : `Hermes HTTP ${sres.status}` },
         { status: sres.status === 404 ? 404 : 502 },
       );
     }

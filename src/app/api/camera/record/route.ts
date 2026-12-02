@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard, readJson } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -22,5 +24,5 @@ export async function POST(req: NextRequest) {
     cameraAudit(req, g.user, 'camera.record.stop', `event=${r.id} manual`);
     return NextResponse.json({ ...r, status: cam.status() });
   }
-  return NextResponse.json({ error: 'action harus start atau stop' }, { status: 400 });
+  return NextResponse.json({ error: reqT(req)('camera.err.rec_action') }, { status: 400 });
 }

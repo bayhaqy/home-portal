@@ -213,7 +213,7 @@ export function liveErrorMessage(status: number, serverMessage?: string): string
   if (status === 401 || status === 403) return 'Sesi login berakhir atau tidak diizinkan. Muat ulang halaman.';
   if (status === 429) return 'Terlalu sering memulai Mode Live. Tunggu beberapa menit lalu coba lagi.';
   if (status === 503 || m.includes('api key') || m.includes('openai')) {
-    return 'Mode Live belum aktif: kunci OpenAI belum diatur di Hermes. Tambahkan OPENAI_API_KEY di Hermes (lihat docs/PANDUAN.md, bagian Mode Live), lalu coba lagi.';
+    return 'Mode Live belum aktif: kunci OpenAI belum diatur di Hermes. Tambahkan OPENAI_API_KEY di Hermes (lihat docs/id/GUIDE.id.md, bagian Mode Live), lalu coba lagi.';
   }
   if (status === 502 || status === 504) return 'Layanan GPT-Live atau Hermes sedang tidak dapat dihubungi. Coba lagi sebentar atau pakai mode Bertahap.';
   if (status === 400) return 'Permintaan Mode Live ditolak. Muat ulang halaman lalu coba lagi.';

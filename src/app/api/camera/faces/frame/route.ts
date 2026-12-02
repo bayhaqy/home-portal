@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard, NO_STORE } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +19,7 @@ export async function POST(req: NextRequest) {
   const g = cameraGuard(req, { mutating: true });
   if (g.res) return g.res;
   const len = Number(req.headers.get('content-length'));
-  if (Number.isFinite(len) && len > MAX_BYTES) return NextResponse.json({ error: 'Gambar terlalu besar.' }, { status: 413 });
+  if (Number.isFinite(len) && len > MAX_BYTES) return NextResponse.json({ error: reqT(req)('camera.err.image_big') }, { status: 413 });
   const jpeg = Buffer.from(await req.arrayBuffer());
   const armed = req.nextUrl.searchParams.get('armed') === '1';
   const r = await camera().faces.recognizeDevice({ userId: g.user.id, sid: req.nextUrl.searchParams.get('sid') ?? '', jpeg, armed });

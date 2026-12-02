@@ -1,6 +1,6 @@
 'use strict';
 // Hermes Run Manager (CommonJS, started by server.js, singleton on globalThis.__hermesRuns).
-// Contract: docs/HERMES-RUNS.md. One TAILER per active run reads Hermes' GET /v1/runs/{id}/events
+// Contract: docs/en/HERMES-RUNS.md. One TAILER per active run reads Hermes' GET /v1/runs/{id}/events
 // for as long as the run lives (independent of any browser), normalizes events, persists them in
 // SQLite and fans them out to browser SSE subscribers (replay from DB by `after=seq`).
 //

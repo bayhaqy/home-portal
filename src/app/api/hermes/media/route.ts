@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard, hermesHome } from '@/lib/hermes';
 
 export const runtime = 'nodejs';
@@ -25,6 +26,7 @@ export const dynamic = 'force-dynamic';
 // auto-cleanup job, so what may be served is exactly what may be deleted.
 const roots = createRequire(path.join(process.cwd(), 'package.json'))(path.join(process.cwd(), 'server', 'hermes-media-roots.js')) as {
   TYPES: Record<string, string>;
+  DOWNLOAD_ONLY: Set<string>;
   allowedRoots(home: string, opts?: { browserHarness?: boolean }): string[];
 };
 const TYPES = roots.TYPES;
@@ -79,11 +81,12 @@ function resolveSafe(raw: string): { file: string; type: string; size: number } 
 }
 
 export async function GET(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req);
   if (g.res) return g.res;
   const raw = req.nextUrl.searchParams.get('path') ?? '';
   const f = resolveSafe(raw);
-  if (!f) return NextResponse.json({ error: 'Media tidak ditemukan atau tidak diizinkan.' }, { status: 404 });
+  if (!f) return NextResponse.json({ error: tr('hermes.api.media_missing') }, { status: 404 });
 
   const name = path.basename(f.file).replace(/[^A-Za-z0-9._-]/g, '_');
   const headers: Record<string, string> = {
@@ -92,7 +95,7 @@ export async function GET(req: NextRequest) {
     'Cache-Control': 'private, max-age=600',
     // Chrome will not render a PDF inside a sandboxed document; PDFs get a locked-down CSP without it.
     'Content-Security-Policy': f.type === 'application/pdf' ? "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'" : "default-src 'none'; sandbox; frame-ancestors 'self'",
-    'Content-Disposition': `${req.nextUrl.searchParams.get('download') === '1' ? 'attachment' : 'inline'}; filename="${name}"`,
+    'Content-Disposition': `${req.nextUrl.searchParams.get('download') === '1' || roots.DOWNLOAD_ONLY.has(path.extname(f.file).toLowerCase()) ? 'attachment' : 'inline'}; filename="${name}"`,
     'Accept-Ranges': 'bytes',
   };
 
@@ -131,6 +134,7 @@ export async function GET(req: NextRequest) {
  * checks). Audited with basename + size only. 404 = already gone.
  */
 export async function DELETE(req: NextRequest) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating: true });
   if (g.res) return g.res;
   const raw = req.nextUrl.searchParams.get('path') ?? '';
@@ -145,14 +149,14 @@ export async function DELETE(req: NextRequest) {
     } catch {
       exists = false;
     }
-    if (exists) return NextResponse.json({ error: 'Berkas ada di luar folder Hermes, jadi tidak dihapus dari portal.', outside: true }, { status: 403 });
-    return NextResponse.json({ error: 'Media sudah tidak ada.', gone: true }, { status: 404 });
+    if (exists) return NextResponse.json({ error: tr('hermes.api.media_outside'), outside: true }, { status: 403 });
+    return NextResponse.json({ error: tr('hermes.api.media_gone'), gone: true }, { status: 404 });
   }
   try {
     fs.unlinkSync(f.file);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return NextResponse.json({ error: 'Media sudah tidak ada.' }, { status: 404 });
-    return NextResponse.json({ error: 'Berkas tidak bisa dihapus (sedang dipakai?).' }, { status: 409 });
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return NextResponse.json({ error: tr('hermes.api.media_gone') }, { status: 404 });
+    return NextResponse.json({ error: tr('hermes.api.media_busy') }, { status: 409 });
   }
   hermesAudit(req, g.user, 'hermes.media.delete', `${path.basename(f.file)} (${f.size} B)`, 'warning');
   return NextResponse.json({ ok: true, freed: f.size });

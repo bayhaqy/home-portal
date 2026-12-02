@@ -19,12 +19,13 @@ import {
   type ToolFamily,
   type ToolItem,
 } from './lib';
+import { ht } from './i18n-helper';
 
 const CHOICE_LABEL: Record<string, string> = {
-  once: 'Izinkan sekali',
-  session: 'Izinkan sesi ini',
-  always: 'Selalu izinkan',
-  deny: 'Tolak',
+  get once() { return ht('hermes.ci.once'); },
+  get session() { return ht('hermes.ci.session'); },
+  get always() { return ht('hermes.ci.always'); },
+  get deny() { return ht('hermes.ci.deny'); },
 };
 
 // ---------------------------------------------------------------- icons
@@ -159,15 +160,15 @@ export const ToolCard = memo(function ToolCard({ item, ctxUrl = null, hideInline
           {running ? (
             <Spinner />
           ) : item.status === 'failed' ? (
-            <Badge tone="accent">gagal</Badge>
+            <Badge tone="accent">{ht('hermes.ci.failed')}</Badge>
           ) : (
-            <IconCheck size={14} className="shrink-0 text-ok" aria-label="selesai" />
+            <IconCheck size={14} className="shrink-0 text-ok" aria-label={ht('hermes.ci.done')} />
           )}
         </button>
         {open && (
           <div className="space-y-2 border-t border-line px-3 py-2.5">
-            <div className="text-[11px] text-fg-subtle">Kategori: {toolLabel(item.name)}</div>
-            {!item.args && !item.result ? <div className="text-fg-subtle">{running ? 'Sedang berjalan…' : 'Tidak ada detail.'}</div> : <ToolBody c={c} />}
+            <div className="text-[11px] text-fg-subtle">{ht('hermes.ci.category', { label: toolLabel(item.name) })}</div>
+            {!item.args && !item.result ? <div className="text-fg-subtle">{running ? ht('hermes.ci.running') : ht('hermes.ci.no_detail')}</div> : <ToolBody c={c} />}
           </div>
         )}
       </div>
@@ -190,8 +191,8 @@ export const ThinkingBlock = memo(function ThinkingBlock({ item }: { item: Think
       >
         <Chevron open={open} />
         {item.streaming ? <Spinner /> : <IconLightbulb size={14} />}
-        <span className="font-medium">{item.streaming ? 'Sedang berpikir…' : 'Proses berpikir'}</span>
-        {!item.streaming && <span className="tnum">· {words} kata</span>}
+        <span className="font-medium">{item.streaming ? ht('hermes.ci.thinking') : ht('hermes.ci.thought')}</span>
+        {!item.streaming && <span className="tnum">{ht('hermes.ci.words', { n: words })}</span>}
       </button>
       {open && (
         <div className="scroll-thin mt-1 ml-2 max-h-80 overflow-y-auto border-l border-line-strong pl-3 text-[13px] leading-relaxed whitespace-pre-wrap text-fg-muted">
@@ -230,8 +231,8 @@ function ActivityGroup({ items, ctxUrls }: { items: (ToolItem | ThinkingItem)[];
       <button type="button" className="ui-press flex min-h-10 w-full items-center gap-2 px-2.5 py-2 text-left hover:bg-hover [@media(pointer:coarse)]:min-h-11" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <Chevron open={open} />
         {busy ? <Spinner /> : <IconCheck size={14} className="shrink-0 text-ok" />}
-        <span className="font-medium text-fg">{busy ? `Menjalankan ${tools.length} langkah…` : `${tools.length} langkah selesai`}</span>
-        {failed > 0 && <Badge tone="accent">{failed} gagal</Badge>}
+        <span className="font-medium text-fg">{busy ? ht('hermes.ci.steps_busy', { n: tools.length }) : ht('hermes.ci.steps_done', { n: tools.length })}</span>
+        {failed > 0 && <Badge tone="accent">{ht('hermes.ci.n_failed', { n: failed })}</Badge>}
         <span className="flex items-center gap-1 text-fg-subtle" aria-hidden="true">
           {fams.map((f) => (
             <ToolIcon key={f} family={f} className="h-3 w-3" />
@@ -274,11 +275,13 @@ const revealCls = 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-
 function UserMessage({
   item,
   canEdit,
+  isLastEdit,
   onEditResend,
 }: {
   item: Extract<Item, { kind: 'user' }>;
   canEdit: boolean;
-  onEditResend: (text: string) => void;
+  isLastEdit: boolean;
+  onEditResend: (text: string, key: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.text);
@@ -291,11 +294,11 @@ function UserMessage({
           const t = draft.trim();
           if (!t) return;
           setEditing(false);
-          onEditResend(t);
+          onEditResend(t, item.key);
         }}
       >
         <label className="sr-only" htmlFor={`edit-${item.key}`}>
-          Edit pesan
+          {ht('hermes.ci.edit_msg')}
         </label>
         <textarea
           id={`edit-${item.key}`}
@@ -312,12 +315,12 @@ function UserMessage({
           }}
         />
         <div className="mt-2 flex items-center justify-end gap-2">
-          <span className="mr-auto text-[11px] text-fg-subtle">Dikirim sebagai pesan baru di sesi ini.</span>
+          <span className="mr-auto text-[11px] text-fg-subtle">{ht(isLastEdit ? 'hermes.ci.sent_new' : 'hermes.ci.edit_branch')}</span>
           <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-            Batal
+            {ht('hermes.ci.cancel')}
           </Button>
           <Button type="submit" variant="primary" size="sm" disabled={!draft.trim()}>
-            Kirim
+            {ht('hermes.ci.send')}
           </Button>
         </div>
       </form>
@@ -329,7 +332,7 @@ function UserMessage({
         <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">
           {item.images.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt={`Lampiran gambar ${i + 1}`} className="size-24 rounded-xl border border-line object-cover" />
+            <img key={i} src={src} alt={ht('hermes.ci.img_n', { n: i + 1 })} className="size-24 rounded-xl border border-line object-cover" />
           ))}
         </div>
       )}
@@ -352,7 +355,7 @@ function UserMessage({
         <CopyButton text={item.text} iconOnly className="ui-press h-7 min-w-7 justify-center rounded-md px-1.5 text-xs font-medium text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:min-w-10" />
         {canEdit && (
           <ActionButton
-            label="Edit pesan lalu kirim ulang"
+            label={ht('hermes.ci.edit_resend')}
             onClick={() => {
               setDraft(item.text);
               setEditing(true);
@@ -386,15 +389,15 @@ function AssistantMessage({
         H
       </div>
       <div className="min-w-0 flex-1">
-        {text.trim() ? <Markdown text={text} /> : !item.streaming ? <p className="text-sm text-fg-muted">Hermes membutuhkan kredensial untuk melanjutkan.</p> : null}
+        {text.trim() ? <Markdown text={text} /> : !item.streaming ? <p className="text-sm text-fg-muted">{ht('hermes.ci.needs_cred')}</p> : null}
         {item.streaming && <span className="ml-0.5 inline-block h-4 w-[3px] animate-pulse rounded-sm bg-accent align-middle" aria-hidden="true" />}
         {!item.streaming && (
           <div className={`${actionsCls} mt-1 -ml-2 ${isLast ? 'opacity-100' : revealCls}`}>
             <CopyButton text={text} iconOnly className="ui-press h-7 min-w-7 justify-center rounded-md px-1.5 text-xs font-medium text-fg-subtle hover:bg-hover hover:text-fg [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:min-w-10" />
             {canRegenerate && (
-              <ActionButton label="Ulangi jawaban (kirim ulang pesan terakhir)" onClick={onRegenerate}>
+              <ActionButton label={ht('hermes.ci.regen')} onClick={onRegenerate}>
                 <IconRefresh size={14} />
-                <span className="sr-only">Ulangi</span>
+                <span className="sr-only">{ht('hermes.ci.redo')}</span>
               </ActionButton>
             )}
             <span className="tnum flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-fg-subtle">
@@ -404,14 +407,14 @@ function AssistantMessage({
                   {shortModel(item.model)}
                 </span>
               )}
-              {item.durationMs ? <span title="Lama tugas berjalan">{fmtDuration(item.durationMs)}</span> : null}
+              {item.durationMs ? <span title={ht('hermes.ci.duration')}>{fmtDuration(item.durationMs)}</span> : null}
               {item.usage && (item.usage.input || item.usage.output) ? (
-                <span className="inline-flex items-center gap-1.5" title="Token masuk / keluar untuk giliran ini">
+                <span className="inline-flex items-center gap-1.5" title={ht('hermes.ci.tokens')}>
                   <span className="inline-flex items-center"><IconArrowUp size={11} />{fmtTokens(item.usage.input)}</span>
                   <span className="inline-flex items-center"><IconArrowDown size={11} />{fmtTokens(item.usage.output)}</span>
                 </span>
               ) : null}
-              {item.usage?.costUsd ? <span title="Perkiraan biaya">≈ ${item.usage.costUsd < 0.01 ? item.usage.costUsd.toFixed(4) : item.usage.costUsd.toFixed(2)}</span> : null}
+              {item.usage?.costUsd ? <span title={ht('hermes.ci.cost')}>≈ ${item.usage.costUsd < 0.01 ? item.usage.costUsd.toFixed(4) : item.usage.costUsd.toFixed(2)}</span> : null}
             </span>
           </div>
         )}
@@ -428,12 +431,12 @@ function ApprovalCard({ item, onAnswer }: { item: Extract<Item, { kind: 'approva
   const choices = useMemo(() => [...item.choices].sort((x, y) => (x === 'deny' ? -1 : 0) - (y === 'deny' ? -1 : 0)), [item.choices]);
   const answered = item.answered;
   return (
-    <div className="rounded-xl border border-amber-300/70 bg-amber-50 p-3.5 text-sm shadow-[inset_3px_0_0_#f59e0b]" role="group" aria-label="Permintaan persetujuan Hermes">
-      <div className="font-medium text-amber-950">Hermes meminta persetujuan</div>
+    <div className="rounded-xl border border-amber-300/70 bg-amber-50 p-3.5 text-sm shadow-[inset_3px_0_0_#f59e0b]" role="group" aria-label={ht('hermes.ci.appr_aria')}>
+      <div className="font-medium text-amber-950">{ht('hermes.ci.appr_title')}</div>
       {item.description && <p className="mt-1 text-xs text-amber-900">{item.description}</p>}
       {item.command && <pre className="scroll-thin mt-2 max-h-40 overflow-auto rounded-lg bg-surface p-2.5 font-mono text-[11.5px] whitespace-pre-wrap break-all">{item.command}</pre>}
       {answered ? (
-        <p className="mt-2 text-xs font-semibold text-amber-900">Dijawab: {CHOICE_LABEL[answered] ?? answered}</p>
+        <p className="mt-2 text-xs font-semibold text-amber-900">{ht('hermes.ci.answered', { choice: CHOICE_LABEL[answered] ?? answered })}</p>
       ) : (
         <div className="mt-2 flex flex-wrap gap-2">
           {choices.map((c) => (
@@ -475,8 +478,8 @@ function ClarifyCard({
     if (!ok) setBusy(false);
   };
   return (
-    <div className="rounded-xl border border-amber-300/70 bg-amber-50 p-3.5 text-sm shadow-[inset_3px_0_0_#f59e0b]" role="group" aria-label="Pertanyaan dari Hermes">
-      <div className="text-xs font-medium text-amber-900">Hermes butuh jawaban Anda</div>
+    <div className="rounded-xl border border-amber-300/70 bg-amber-50 p-3.5 text-sm shadow-[inset_3px_0_0_#f59e0b]" role="group" aria-label={ht('hermes.tr.q_aria')}>
+      <div className="text-xs font-medium text-amber-900">{ht('hermes.ci.needs_answer')}</div>
       <p className="mt-1 font-medium text-fg text-pretty">{item.question}</p>
       {item.answered ? (
         <p className="mt-2 text-xs font-semibold text-amber-900">Dijawab: {item.answered.slice(0, 300)}</p>
@@ -499,11 +502,11 @@ function ClarifyCard({
             }}
           >
             <label className="sr-only" htmlFor={`clar-${item.key}`}>
-              Jawaban Anda
+              {ht('hermes.ci.your_answer')}
             </label>
-            <input id={`clar-${item.key}`} className="h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-base outline-none focus-visible:border-accent sm:text-sm [@media(pointer:coarse)]:h-11" value={text} onChange={(e) => setText(e.target.value)} placeholder="Ketik jawaban…" disabled={busy} />
+            <input id={`clar-${item.key}`} className="h-9 min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-base outline-none focus-visible:border-accent sm:text-sm [@media(pointer:coarse)]:h-11" value={text} onChange={(e) => setText(e.target.value)} placeholder={ht('hermes.ci.type_answer')} disabled={busy} />
             <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!text.trim()}>
-              Kirim
+              {ht('hermes.ci.send')}
             </Button>
           </form>
         </>
@@ -525,7 +528,7 @@ export default function ChatItems({
   items: Item[];
   streaming: boolean;
   readOnly: boolean;
-  onEditResend: (text: string) => void;
+  onEditResend: (text: string, key: string) => void;
   onRegenerate: () => void;
   onApprove: AnswerFn;
   onClarify: (runId: string, requestId: string, answer: string) => Promise<boolean>;
@@ -569,7 +572,7 @@ export default function ChatItems({
     i++;
     switch (it.kind) {
       case 'user':
-        out.push(<UserMessage key={it.key} item={it} canEdit={!streaming && !readOnly && idx === lastUser} onEditResend={onEditResend} />);
+        out.push(<UserMessage key={it.key} item={it} canEdit={!streaming && !readOnly && (idx === lastUser || /^h\d+$/.test(it.key))} isLastEdit={idx === lastUser} onEditResend={onEditResend} />);
         break;
       case 'assistant':
         out.push(

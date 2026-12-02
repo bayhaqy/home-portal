@@ -18,10 +18,11 @@ import { GalleryProvider } from './Lightbox';
 import { MediaRef } from './MediaView';
 import { BLOCK_KINDS, RichMedia } from './RichMedia';
 import { artifactKind, extractArtifacts, mediaKind, type ArtifactKind } from './media';
+import { ht } from './i18n-helper';
 
 // KaTeX and Mermaid are heavy: load them only when a message actually uses them.
 const MathLazy = dynamic(() => import('./MathBlock'), { ssr: false, loading: () => <span className="text-xs text-neutral-400">…</span> });
-const MermaidLazy = dynamic(() => import('./MermaidBlock'), { ssr: false, loading: () => <p className="my-3 text-xs text-neutral-400">Membuat diagram…</p> });
+const MermaidLazy = dynamic(() => import('./MermaidBlock'), { ssr: false, loading: () => <p className="my-3 text-xs text-neutral-400">{ht('hermes.md.diagram_loading')}</p> });
 
 /** Block-level previews (PDF / CSV / text) for the files a paragraph or list mentions. */
 function blockMedia(text: string, keyBase: string): ReactNode[] {
@@ -161,7 +162,7 @@ function inlineLines(lines: string[], keyBase: string): ReactNode[] {
   return out;
 }
 
-export function CopyButton({ text, label = 'Salin', className = '', iconOnly = false }: { text: string; label?: string; className?: string; iconOnly?: boolean }) {
+export function CopyButton({ text, label = ht('hermes.md.copy'), className = '', iconOnly = false }: { text: string; label?: string; className?: string; iconOnly?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -173,9 +174,9 @@ export function CopyButton({ text, label = 'Salin', className = '', iconOnly = f
     }
   };
   return (
-    <button type="button" onClick={copy} className={cn('inline-flex items-center gap-1.5', className)} aria-label={copied ? 'Tersalin' : label} title={label}>
+    <button type="button" onClick={copy} className={cn('inline-flex items-center gap-1.5', className)} aria-label={copied ? ht('hermes.md.copied') : label} title={label}>
       {copied ? <IconCheck size={14} className="text-ok" /> : <IconCopy size={14} />}
-      <span className={iconOnly ? 'sr-only' : undefined}>{copied ? 'Tersalin' : label}</span>
+      <span className={iconOnly ? 'sr-only' : undefined}>{copied ? ht('hermes.md.copied') : label}</span>
     </button>
   );
 }
@@ -193,9 +194,9 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
             onClick={() => setWrap((w) => !w)}
             aria-pressed={wrap}
           >
-            {wrap ? 'Tanpa wrap' : 'Wrap'}
+            {wrap ? ht('hermes.md.nowrap') : 'Wrap'}
           </button>
-          <CopyButton text={code} label="Salin kode" className="ui-press rounded-md px-2 py-1 font-medium text-neutral-300 hover:bg-white/10 hover:text-white [@media(pointer:coarse)]:py-2.5" />
+          <CopyButton text={code} label={ht('hermes.md.copy_code')} className="ui-press rounded-md px-2 py-1 font-medium text-neutral-300 hover:bg-white/10 hover:text-white [@media(pointer:coarse)]:py-2.5" />
         </div>
       </div>
       <pre className={`max-h-[28rem] overflow-auto p-3 font-mono text-[12.5px] leading-relaxed ${wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'}`}>
@@ -328,7 +329,7 @@ function MarkdownImpl({ text }: { text: string }) {
                   {it.done ? <IconCheck size={11} strokeWidth={3} /> : null}
                 </span>
               )}
-              {it.task && <span className="sr-only">{it.done ? 'Selesai: ' : 'Belum: '}</span>}
+              {it.task && <span className="sr-only">{it.done ? ht('hermes.md.task_done') : ht('hermes.md.task_todo')}</span>}
               {inlineLines(it.lines, `${key}-${ii}`)}
             </li>
           ))}

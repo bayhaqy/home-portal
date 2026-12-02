@@ -211,20 +211,20 @@ function runBwNow(
 function failure(r: BwRun): BwError {
   if (r.spawnError) {
     return r.stderr === 'not_installed'
-      ? new BwError('Bitwarden CLI tidak ditemukan di server (atur BW_CLI_PATH).', 'not_installed')
-      : new BwError('Bitwarden CLI gagal dijalankan.');
+      ? new BwError('Bitwarden CLI not found on the server (set BW_CLI_PATH).', 'not_installed')
+      : new BwError('Bitwarden CLI failed to run.');
   }
-  if (r.timedOut) return new BwError('Bitwarden CLI tidak merespons (timeout).');
+  if (r.timedOut) return new BwError('Bitwarden CLI did not respond (timeout).');
   const msg = r.stderr.trim();
-  if (/not logged in/i.test(msg)) return new BwError('Bitwarden belum login di PC ini.', 'unauthenticated');
-  if (/vault is locked|session key is invalid|key is invalid/i.test(msg)) return new BwError('Vault terkunci.', 'locked');
-  if (/not found/i.test(msg)) return new BwError('Item tidak ditemukan.', 'not_found');
+  if (/not logged in/i.test(msg)) return new BwError('Bitwarden is not signed in on this PC.', 'unauthenticated');
+  if (/vault is locked|session key is invalid|key is invalid/i.test(msg)) return new BwError('Vault is locked.', 'locked');
+  if (/not found/i.test(msg)) return new BwError('Item not found.', 'not_found');
   const first = msg.split(/\r?\n/)[0] ?? '';
   // Only surface short, plain CLI messages (they never contain secrets, but be strict anyway).
   if (first && first.length <= 160 && /^[\w\s.,'"`:()/-]+$/.test(first) && !/[A-Za-z0-9+/=]{40,}/.test(first)) {
     return new BwError(`Bitwarden: ${first}`);
   }
-  return new BwError('Perintah Bitwarden gagal.');
+  return new BwError('Bitwarden command failed.');
 }
 
 function parseJson<T>(text: string): T | null {
@@ -350,7 +350,7 @@ export function unlockedBy(): Actor | null {
 /** The session key, or throws a 'locked' BwError. Also enforces idle lock. */
 async function sessionKey(): Promise<string> {
   await checkIdle();
-  if (!S.key) throw new BwError('Vault terkunci.', 'locked');
+  if (!S.key) throw new BwError('Vault is locked.', 'locked');
   S.lastActivity = Date.now();
   return S.key;
 }
@@ -368,7 +368,7 @@ async function rawStatus(session: string | null): Promise<BwStatusInfo> {
   const r = await runBw(['status'], { session, timeoutMs: 30_000 });
   if (r.code !== 0) throw failure(r);
   const j = parseJson<Record<string, unknown>>(r.stdout);
-  if (!j) throw new BwError('Status Bitwarden tidak valid.');
+  if (!j) throw new BwError('Invalid Bitwarden status.');
   const st = j.status;
   const status: BwStatus = st === 'unlocked' || st === 'locked' ? st : 'unauthenticated';
   return {
@@ -421,9 +421,9 @@ export type UnlockResult = { ok: true } | { ok: false; reason: 'bad_password' | 
 export async function unlock(password: string, actor: Actor): Promise<UnlockResult> {
   ensureTimer();
   await bootCheck();
-  if (S.unlockInFlight) return { ok: false, reason: 'busy', message: 'Proses buka kunci sedang berjalan.' };
+  if (S.unlockInFlight) return { ok: false, reason: 'busy', message: 'An unlock is already in progress.' };
   const last = S.lastUnlockAttempt.get(actor.id) ?? 0;
-  if (Date.now() - last < 3000) return { ok: false, reason: 'busy', message: 'Tunggu sebentar sebelum mencoba lagi.' };
+  if (Date.now() - last < 3000) return { ok: false, reason: 'busy', message: 'Wait a moment before trying again.' };
   S.lastUnlockAttempt.set(actor.id, Date.now());
   S.unlockInFlight = true;
   try {
@@ -433,14 +433,14 @@ export async function unlock(password: string, actor: Actor): Promise<UnlockResu
     });
     if (r.code !== 0) {
       if (/invalid master password/i.test(r.stderr)) {
-        return { ok: false, reason: 'bad_password', message: 'Master password salah.' };
+        return { ok: false, reason: 'bad_password', message: 'Wrong master password.' };
       }
       const e = failure(r);
       return { ok: false, reason: 'error', message: e.message };
     }
     const key = r.stdout.trim();
     if (!/^[A-Za-z0-9+/=_-]{20,512}$/.test(key)) {
-      return { ok: false, reason: 'error', message: 'Respons buka kunci tidak valid.' };
+      return { ok: false, reason: 'error', message: 'Invalid unlock response.' };
     }
     S.key = key;
     S.unlockedAt = Date.now();
@@ -526,7 +526,7 @@ export async function listItems(force = false): Promise<{ items: RawItem[]; fold
   const ri = await runBw(['list', 'items'], { session: key, timeoutMs: 90_000 });
   if (ri.code !== 0) throw handleRunFailure(ri);
   const items = parseJson<RawItem[]>(ri.stdout);
-  if (!Array.isArray(items)) throw new BwError('Daftar item Bitwarden tidak valid.');
+  if (!Array.isArray(items)) throw new BwError('Invalid Bitwarden item list.');
   const rf = await runBw(['list', 'folders'], { session: key, timeoutMs: 60_000 });
   const folders = rf.code === 0 ? (parseJson<Folder[]>(rf.stdout) ?? []) : [];
   S.cache = {
@@ -543,7 +543,7 @@ export function invalidateCache(): void {
 
 /** Full decrypted item: from the ≤60s cache when fresh, else `bw get item`. */
 export async function getItem(id: string, fresh = false): Promise<RawItem> {
-  if (!validBwId(id)) throw new BwError('ID tidak valid.', 'not_found');
+  if (!validBwId(id)) throw new BwError('Invalid ID.', 'not_found');
   const key = await sessionKey();
   if (!fresh && S.cache && Date.now() - S.cache.at < CACHE_MS) {
     const hit = S.cache.items.find((i) => i.id === id);
@@ -552,17 +552,17 @@ export async function getItem(id: string, fresh = false): Promise<RawItem> {
   const r = await runBw(['get', 'item', id], { session: key, timeoutMs: 60_000 });
   if (r.code !== 0) throw handleRunFailure(r);
   const it = parseJson<RawItem>(r.stdout);
-  if (!it || it.id !== id) throw new BwError('Item tidak ditemukan.', 'not_found');
+  if (!it || it.id !== id) throw new BwError('Item not found.', 'not_found');
   return it;
 }
 
 export async function getTotp(id: string): Promise<string> {
-  if (!validBwId(id)) throw new BwError('ID tidak valid.', 'not_found');
+  if (!validBwId(id)) throw new BwError('Invalid ID.', 'not_found');
   const key = await sessionKey();
   const r = await runBw(['get', 'totp', id], { session: key, timeoutMs: 60_000 });
   if (r.code !== 0) throw handleRunFailure(r);
   const code = r.stdout.trim();
-  if (!/^[A-Za-z0-9]{4,10}$/.test(code)) throw new BwError('Kode TOTP tidak tersedia.');
+  if (!/^[A-Za-z0-9]{4,10}$/.test(code)) throw new BwError('TOTP code not available.');
   return code;
 }
 
@@ -615,24 +615,24 @@ export async function createItem(obj: Record<string, unknown>): Promise<RawItem>
   S.cache = null;
   if (r.code !== 0) throw handleRunFailure(r);
   const it = parseJson<RawItem>(r.stdout);
-  if (!it || typeof it.id !== 'string') throw new BwError('Respons Bitwarden tidak valid.');
+  if (!it || typeof it.id !== 'string') throw new BwError('Invalid Bitwarden response.');
   return it;
 }
 
 export async function editItem(id: string, obj: Record<string, unknown>): Promise<RawItem> {
-  if (!validBwId(id)) throw new BwError('ID tidak valid.', 'not_found');
+  if (!validBwId(id)) throw new BwError('Invalid ID.', 'not_found');
   const key = await sessionKey();
   const r = await runBw(['edit', 'item', id], { session: key, stdin: encode(obj), timeoutMs: 90_000 });
   S.cache = null;
   if (r.code !== 0) throw handleRunFailure(r);
   const it = parseJson<RawItem>(r.stdout);
-  if (!it || it.id !== id) throw new BwError('Respons Bitwarden tidak valid.');
+  if (!it || it.id !== id) throw new BwError('Invalid Bitwarden response.');
   return it;
 }
 
 /** Move to trash (not permanent). */
 export async function deleteItem(id: string): Promise<void> {
-  if (!validBwId(id)) throw new BwError('ID tidak valid.', 'not_found');
+  if (!validBwId(id)) throw new BwError('Invalid ID.', 'not_found');
   const key = await sessionKey();
   const r = await runBw(['delete', 'item', id], { session: key, timeoutMs: 60_000 });
   S.cache = null;
@@ -695,7 +695,7 @@ export async function generatePassword(o: GenOptions): Promise<string> {
   const r = await runBw(args, { session: S.key, timeoutMs: 30_000 });
   if (r.code !== 0) throw failure(r);
   const v = r.stdout.replace(/\r?\n$/, '');
-  if (!v || v.length > 512) throw new BwError('Generator Bitwarden gagal.');
+  if (!v || v.length > 512) throw new BwError('Bitwarden generator failed.');
   return v;
 }
 

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconCamera, IconMic, IconX, cn } from '@/components/ui';
 import { IconCameraOff, IconFlip, IconKeyboard, IconMicOff, IconPhoneOff, IconSettings } from './icons';
 import { formatClock, formatUsd } from './live-protocol';
-import { initialState, phaseLabel, type VoiceState } from './machine';
+import { initialState, type VoiceState } from './machine';
+import { phaseT } from './voice-i18n';
+import { ht } from '../i18n-helper';
 import { Orb } from './Orb';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type VoiceSettings } from './settings';
 import { useLiveVoice } from './useLiveVoice';
@@ -150,11 +152,11 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
   if (!open) return null;
 
   const busy = state.phase === 'thinking';
-  const status = isLive ? (live.status === 'connecting' ? 'Menyambungkan Mode Live…' : live.status === 'closing' ? 'Mengakhiri…' : liveOn ? phaseLabel(state) : 'Mode Live siap') : phaseLabel(state);
+  const status = isLive ? (live.status === 'connecting' ? ht('hermes.vm.connecting') : live.status === 'closing' ? ht('hermes.vm.closing') : liveOn ? phaseT(state) : ht('hermes.vm.ready')) : phaseT(state);
   const dot = state.muted ? 'bg-white/40' : state.phase === 'speaking' ? 'bg-brand-400' : state.phase === 'thinking' ? 'bg-amber-400' : state.hearing ? 'bg-brand-500' : 'bg-emerald-400';
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Mode Suara" className="fixed inset-0 z-[90] flex flex-col bg-ink-950 text-white" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div role="dialog" aria-modal="true" aria-label={ht('hermes.vm.dialog')} className="fixed inset-0 z-[90] flex flex-col bg-ink-950 text-white" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {/* top bar */}
       <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-5">
         <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm" role="status">
@@ -162,21 +164,21 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
           {status}
         </div>
         {isLive && liveOn ? (
-          <div className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold tracking-wide tabular-nums" role="timer" aria-label="Durasi dan perkiraan biaya Mode Live">
-            LIVE {formatClock(live.elapsedMs)} · ± $0,05/menit · {formatUsd(live.costUsd)}
+          <div className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold tracking-wide tabular-nums" role="timer" aria-label={ht('hermes.vm.timer')}>
+            {ht('hermes.vm.live_cost', { clock: formatClock(live.elapsedMs), usd: formatUsd(live.costUsd) })}
           </div>
         ) : null}
         {cam.on ? (
           <div className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold tracking-wide" role="status">
             <span className="size-2 rounded-full bg-white" />
-            KAMERA AKTIF · {cam.source === 'server' ? 'webcam rumah' : 'perangkat ini'}
+            {ht('hermes.vm.cam_on', { src: cam.source === 'server' ? ht('hermes.vm.src_server') : ht('hermes.vm.src_device') })}
           </div>
         ) : null}
         <div className="flex items-center gap-1.5">
-          <Round label="Pengaturan" onClick={() => setShowSettings(true)}>
+          <Round label={ht('hermes.vm.settings')} onClick={() => setShowSettings(true)}>
             <IconSettings />
           </Round>
-          <Round label="Tutup Mode Suara (Esc)" onClick={onClose}>
+          <Round label={ht('hermes.vm.close')} onClick={onClose}>
             <IconX size={20} />
           </Round>
         </div>
@@ -184,12 +186,12 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
 
       {/* stage */}
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4">
-        <button type="button" onClick={session.interrupt} aria-label="Hentikan suara Hermes" className="relative aspect-square w-[min(68vw,42vh)] max-w-[420px] cursor-pointer rounded-full outline-offset-4">
+        <button type="button" onClick={session.interrupt} aria-label={ht('hermes.vm.stop_voice')} className="relative aspect-square w-[min(68vw,42vh)] max-w-[420px] cursor-pointer rounded-full outline-offset-4">
           <Orb level={session.level} phase={state.phase} muted={state.muted} hearing={state.hearing} reducedMotion={reduced} className="absolute inset-0 size-full" />
         </button>
 
         <div className="min-h-6 text-center text-sm text-white/60" aria-live="polite">
-          {session.hint ? `Hermes sedang ${session.hint}…` : busy ? 'Hermes sedang berpikir…' : isLive ? (liveOn && state.phase === 'listening' && !state.muted ? 'Silakan bicara — suara dua arah, potong kapan saja' : '') : state.phase === 'listening' && !state.muted && !state.hearing && !session.problem ? 'Silakan bicara — tahan Spasi untuk bicara manual' : ''}
+          {session.hint ? ht('hermes.vm.is_doing', { hint: session.hint }) : busy ? ht('hermes.vm.is_thinking') : isLive ? (liveOn && state.phase === 'listening' && !state.muted ? ht('hermes.vm.speak_live') : '') : state.phase === 'listening' && !state.muted && !state.hearing && !session.problem ? ht('hermes.vm.speak_ptt') : ''}
         </div>
 
         {settings.captions ? (
@@ -201,22 +203,22 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
 
         {isLive && !liveOn && !live.problem ? (
           <div className="max-w-md rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center text-sm text-white/90">
-            <p className="font-medium">Mode Live (GPT-Live)</p>
-            <p className="mt-1 text-white/70">Percakapan dua arah seperti di webapp Hermes: suara dari model GPT-Live, semua permintaan dikerjakan Hermes di sesi chat ini. Sesi live berbayar sekitar $0,05 per menit (ditagih ke kunci OpenAI di Hermes), berhenti otomatis setelah 2 menit hening atau 15 menit.</p>
+            <p className="font-medium">{ht('hermes.vm.live_title')}</p>
+            <p className="mt-1 text-white/70">{ht('hermes.vm.live_desc')}</p>
             <button type="button" onClick={live.start} disabled={!sessionId} className="mt-3 rounded-full bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
-              Mulai Live
+              {ht('hermes.vm.start_live')}
             </button>
           </div>
         ) : null}
         {isLive && live.confirm ? (
-          <div role="alertdialog" aria-label="Lanjutkan Mode Live?" className="max-w-md rounded-2xl border border-amber-400/50 bg-amber-900/40 px-4 py-3 text-center text-sm text-amber-50">
-            {live.confirm === 'max' ? 'Sesi live hampir mencapai batas 15 menit. Lanjutkan 15 menit lagi (tetap berbayar)?' : 'Tidak ada percakapan beberapa saat. Sesi akan berhenti otomatis untuk menghemat biaya.'}
+          <div role="alertdialog" aria-label={ht('hermes.vm.continue_q')} className="max-w-md rounded-2xl border border-amber-400/50 bg-amber-900/40 px-4 py-3 text-center text-sm text-amber-50">
+            {live.confirm === 'max' ? ht('hermes.vm.max') : ht('hermes.vm.idle')}
             <div className="mt-2 flex justify-center gap-2">
               <button type="button" onClick={live.continueSession} className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-ink-950 hover:bg-white/90">
-                Lanjutkan
+                {ht('hermes.vm.continue')}
               </button>
               <button type="button" onClick={live.stop} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-                Akhiri sekarang
+                {ht('hermes.vm.end_now')}
               </button>
             </div>
           </div>
@@ -226,11 +228,11 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
             {session.problem}
             <div className="mt-2 flex justify-center gap-2">
               <button type="button" onClick={session.retry} className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-ink-950 hover:bg-white/90">
-                {isLive ? 'Mulai Live lagi' : 'Coba lagi'}
+                {isLive ? ht('hermes.vm.live_again') : ht('hermes.vm.retry')}
               </button>
               {isLive ? null : (
                 <button type="button" onClick={() => setTyping(true)} className="rounded-lg bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20">
-                  Ketik saja
+                  {ht('hermes.vm.type_only')}
                 </button>
               )}
             </div>
@@ -256,15 +258,15 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
               ) : (
                 // MJPEG of the home webcam: keeps the server camera open while shown, closes when hidden
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src="/api/camera/stream" alt="Webcam rumah" className="size-full object-cover" />
+                <img src="/api/camera/stream" alt={ht('hermes.vm.webcam_alt')} className="size-full object-cover" />
               )}
             </div>
             <div className="flex items-center justify-between gap-1 bg-black/70 px-1.5 py-1">
-              <button type="button" onClick={switchSource} className="truncate text-[11px] text-white/80 hover:text-white" title="Ganti sumber kamera">
-                {cam.source === 'server' ? 'Webcam rumah' : 'Perangkat ini'} ⇄
+              <button type="button" onClick={switchSource} className="truncate text-[11px] text-white/80 hover:text-white" title={ht('hermes.vm.switch_cam')}>
+                {cam.source === 'server' ? ht('hermes.vm.webcam_alt') : ht('hermes.vm.this_device')} ⇄
               </button>
               {cam.source === 'device' && cam.canFlip ? (
-                <button type="button" aria-label="Balik kamera depan/belakang" onClick={() => void cam.flip().then(() => update({ ...settings, facing: cam.facing === 'user' ? 'environment' : 'user' }))} className="text-white/80 hover:text-white">
+                <button type="button" aria-label={ht('hermes.vm.flip')} onClick={() => void cam.flip().then(() => update({ ...settings, facing: cam.facing === 'user' ? 'environment' : 'user' }))} className="text-white/80 hover:text-white">
                   <IconFlip size={16} />
                 </button>
               ) : null}
@@ -276,9 +278,9 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
       {/* text fallback */}
       {typing && !isLive ? (
         <form onSubmit={submitText} className="mx-auto flex w-full max-w-xl gap-2 px-4 pb-2">
-          <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ketik pesan ke Hermes…" aria-label="Ketik pesan ke Hermes" className="min-h-11 flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-base text-white placeholder:text-white/40 focus:border-brand-400 focus:outline-none" maxLength={4000} />
+          <input ref={inputRef} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={ht('hermes.vm.msg_ph')} aria-label={ht('hermes.vm.msg_aria')} className="min-h-11 flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-base text-white placeholder:text-white/40 focus:border-brand-400 focus:outline-none" maxLength={4000} />
           <button type="submit" disabled={!draft.trim()} className="rounded-full bg-brand-600 px-5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-40">
-            Kirim
+            {ht('hermes.vm.send')}
           </button>
         </form>
       ) : null}
@@ -292,13 +294,13 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
           {cam.on ? <IconCamera size={20} /> : <IconCameraOff />}
         </Round>
         {isLive ? (
-          <Round big label={liveOn ? 'Akhiri sesi live' : 'Mulai Live'} danger={liveOn} onClick={liveOn ? live.stop : live.start} disabled={!liveOn && !sessionId}>
+          <Round big label={liveOn ? ht('hermes.vm.end_live') : ht('hermes.vm.start_live')} danger={liveOn} onClick={liveOn ? live.stop : live.start} disabled={!liveOn && !sessionId}>
             {liveOn ? <IconPhoneOff /> : <IconMic size={30} />}
           </Round>
         ) : (
         <Round
           big
-          label="Tahan untuk bicara (Spasi)"
+          label={ht('hermes.vm.ptt')}
           onPointerDown={(e: React.PointerEvent) => {
             (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
             session.pttDown();
@@ -312,11 +314,11 @@ export function VoiceMode({ open, onClose, sessionId }: VoiceModeProps) {
         </Round>
         )}
         {isLive ? null : (
-          <Round label="Ketik pesan (K)" active={typing} onClick={() => setTyping((t) => !t)}>
+          <Round label={ht('hermes.vm.type_msg')} active={typing} onClick={() => setTyping((t) => !t)}>
             <IconKeyboard />
           </Round>
         )}
-        <Round label="Akhiri percakapan suara" danger onClick={onClose}>
+        <Round label={ht('hermes.vm.end_voice')} danger onClick={onClose}>
           <IconPhoneOff />
         </Round>
       </div>

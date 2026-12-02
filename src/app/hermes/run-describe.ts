@@ -2,6 +2,7 @@
 import { isActive, isTerminal, type RunStatus } from '@/lib/hermes-run-types';
 import { asObj, toolFamily, tryJson, type ToolItem } from './lib';
 import type { RunView } from './run-state';
+import { ht } from './i18n-helper';
 
 export const IDLE_WARN_MS = 120_000;
 
@@ -28,46 +29,46 @@ export function toolAction(name: string, argsText: string): string {
   const a = argObj({ args: argsText });
   // Live tool.started has no args: args may just be the preview text.
   const url = str(a.url) || str(a.href) || (/https?:\/\/[^\s"']+/.exec(argsText)?.[0] ?? '');
-  if (n === 'browser_navigate' || n === 'browser_open' || (n.startsWith('browser') && /navigate|open|goto/.test(n))) return url ? `Membuka ${hostName(url)}…` : 'Membuka halaman web…';
-  if (/^browser_(click|press|tap)/.test(n)) return 'Mengklik elemen di browser…';
-  if (/^browser_(type|fill|input)/.test(n)) return 'Mengisi formulir di browser…';
-  if (/^browser_(snapshot|screenshot|vision)/.test(n)) return 'Melihat halaman browser…';
-  if (n === 'browser_vault') return 'Memakai kredensial tersimpan…';
-  if (n.startsWith('browser')) return 'Memakai browser…';
+  if (n === 'browser_navigate' || n === 'browser_open' || (n.startsWith('browser') && /navigate|open|goto/.test(n))) return url ? ht('hermes.rd.open_host', { host: hostName(url) }) : ht('hermes.rd.open_web');
+  if (/^browser_(click|press|tap)/.test(n)) return ht('hermes.rd.click');
+  if (/^browser_(type|fill|input)/.test(n)) return ht('hermes.rd.fill');
+  if (/^browser_(snapshot|screenshot|vision)/.test(n)) return ht('hermes.rd.look');
+  if (n === 'browser_vault') return ht('hermes.rd.cred');
+  if (n.startsWith('browser')) return ht('hermes.rd.browser');
   switch (toolFamily(name)) {
     case 'terminal':
-      return 'Menjalankan perintah…';
+      return ht('hermes.rd.cmd');
     case 'file': {
       const p = str(a.path) || str(a.file_path) || str(a.file);
-      if (/^(write|patch|edit)/.test(n)) return p ? `Menulis ${baseName(p)}…` : 'Menulis berkas…';
-      if (/^(search|list)/.test(n)) return 'Mencari berkas…';
-      return p ? `Membaca ${baseName(p)}…` : 'Membaca berkas…';
+      if (/^(write|patch|edit)/.test(n)) return p ? ht('hermes.rd.write_f', { f: baseName(p) }) : ht('hermes.rd.write');
+      if (/^(search|list)/.test(n)) return ht('hermes.rd.search_files');
+      return p ? ht('hermes.rd.read_f', { f: baseName(p) }) : ht('hermes.rd.read');
     }
     case 'web': {
       const q = str(a.query) || str(a.q);
-      if (/extract|fetch|http/.test(n) && (url || Array.isArray(a.urls))) return `Membaca ${hostName(url || str((a.urls as unknown[])[0]))}…`;
-      return q ? `Mencari “${q.slice(0, 40)}”…` : 'Mencari di web…';
+      if (/extract|fetch|http/.test(n) && (url || Array.isArray(a.urls))) return ht('hermes.rd.read_f', { f: hostName(url || str((a.urls as unknown[])[0])) });
+      return q ? ht('hermes.rd.search_q', { q: q.slice(0, 40) }) : ht('hermes.rd.search_web');
     }
     case 'screen':
-      return 'Memakai layar PC…';
+      return ht('hermes.rd.screen');
     case 'vision':
-      return 'Menganalisis gambar…';
+      return ht('hermes.rd.vision');
     case 'image':
-      return 'Membuat gambar…';
+      return ht('hermes.rd.image');
     case 'audio':
-      return 'Membuat suara…';
+      return ht('hermes.rd.audio');
     case 'memory':
-      return 'Mengingat / mencari riwayat…';
+      return ht('hermes.rd.memory');
     case 'delegate':
-      return 'Menjalankan sub-agen…';
+      return ht('hermes.rd.sub');
     case 'todo':
-      return 'Menyusun rencana…';
+      return ht('hermes.rd.plan');
     case 'code':
-      return 'Menjalankan kode…';
+      return ht('hermes.rd.code');
     case 'clarify':
-      return 'Menyiapkan pertanyaan untuk Anda…';
+      return ht('hermes.rd.clarify');
     case 'vault':
-      return 'Memakai kredensial tersimpan…';
+      return ht('hermes.rd.cred');
     default:
       return `Memakai alat ${name}…`;
   }
@@ -77,20 +78,20 @@ export function toolAction(name: string, argsText: string): string {
 export function describeAction(v: RunView): string {
   switch (v.status) {
     case 'queued':
-      return v.queuedPosition && v.queuedPosition > 1 ? `Antre di Hermes (urutan ${v.queuedPosition})` : 'Antre di Hermes';
+      return v.queuedPosition && v.queuedPosition > 1 ? ht('hermes.rd.queued_n', { n: v.queuedPosition }) : ht('hermes.rd.queued');
     case 'waiting_approval':
-      return 'Menunggu persetujuan Anda';
+      return ht('hermes.rd.wait_appr');
     case 'waiting_input':
-      return 'Butuh input Anda';
+      return ht('hermes.rd.need_input');
     case 'stopping':
-      return 'Menghentikan…';
+      return ht('hermes.rd.stopping_dots');
     case 'completed':
-      return 'Selesai';
+      return ht('hermes.rd.done');
     case 'failed':
-      return 'Gagal';
+      return ht('hermes.rd.failed');
     case 'cancelled':
     case 'interrupted':
-      return 'Dihentikan';
+      return ht('hermes.rd.stopped');
     default:
       break;
   }
@@ -98,13 +99,13 @@ export function describeAction(v: RunView): string {
     const it = v.items[i];
     if (!it) continue;
     if (it.kind === 'tool' && it.status === 'running') return toolAction(it.name, it.args);
-    if (it.kind === 'assistant' && it.streaming) return 'Menulis jawaban…';
+    if (it.kind === 'assistant' && it.streaming) return ht('hermes.rd.writing_answer');
     if (it.kind === 'thinking' && it.streaming) return 'Berpikir…';
     break;
   }
   const lastTool = [...v.items].reverse().find((i): i is ToolItem => i.kind === 'tool');
-  if (lastTool) return 'Memproses hasil…';
-  return v.items.length ? 'Bekerja…' : 'Memulai…';
+  if (lastTool) return ht('hermes.rd.processing');
+  return v.items.length ? ht('hermes.rd.working') : ht('hermes.rd.starting');
 }
 
 export type Tone = 'busy' | 'warn' | 'ok' | 'bad' | 'idle';
@@ -121,23 +122,23 @@ export function statusTone(s: RunStatus): Tone {
 export function statusLabel(s: RunStatus | undefined): string {
   switch (s) {
     case 'queued':
-      return 'Antre';
+      return ht('hermes.rd.s.queued');
     case 'running':
-      return 'Berjalan';
+      return ht('hermes.rd.s.running');
     case 'waiting_approval':
-      return 'Butuh persetujuan';
+      return ht('hermes.rd.s.approval');
     case 'waiting_input':
-      return 'Butuh input';
+      return ht('hermes.rd.s.input');
     case 'stopping':
-      return 'Menghentikan';
+      return ht('hermes.rd.s.stopping');
     case 'completed':
-      return 'Selesai';
+      return ht('hermes.rd.done');
     case 'failed':
-      return 'Gagal';
+      return ht('hermes.rd.failed');
     case 'cancelled':
-      return 'Dihentikan';
+      return ht('hermes.rd.stopped');
     case 'interrupted':
-      return 'Terputus';
+      return ht('hermes.rd.s.interrupted');
     default:
       return '';
   }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +18,7 @@ export async function GET(req: NextRequest) {
   const g = cameraGuard(req);
   if (g.res) return g.res;
   const cam = camera();
-  if (!cam.installed()) return NextResponse.json({ error: 'ffmpeg belum terpasang.' }, { status: 503 });
+  if (!cam.installed()) return NextResponse.json({ error: reqT(req)('camera.err.ffmpeg') }, { status: 503 });
   cameraAudit(req, g.user, 'camera.view', 'Live view server dibuka');
 
   const enc = new TextEncoder();

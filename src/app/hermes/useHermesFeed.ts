@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { isActive, type FeedMessage, type FeedRun, type RunStatus } from '@/lib/hermes-run-types';
+import { ht } from './i18n-helper';
 
 // ------------------------------------------------------------------ feed store
 interface FeedState {
@@ -272,8 +273,8 @@ function fire(run: FeedRun, kind: HermesToast['kind'], key: string) {
   notified.add(key);
   if (notified.size > 500) notified.delete(notified.values().next().value as string);
   const title =
-    kind === 'approval' ? 'Hermes butuh persetujuan' : kind === 'input' ? 'Hermes butuh input' : kind === 'failed' ? 'Hermes gagal' : 'Hermes selesai';
-  const body = run.title || 'Sesi Hermes';
+    kind === 'approval' ? ht('hermes.hf.approval') : kind === 'input' ? ht('hermes.hf.input') : kind === 'failed' ? ht('hermes.hf.failed') : ht('hermes.hf.done');
+  const body = run.title || ht('hermes.hf.session');
   pushToast({ id: key, title, body, sessionId: run.sessionId, kind });
   void showBrowserNotification(title, body, key, run.sessionId);
   bindFocusClear();
@@ -284,8 +285,8 @@ function fire(run: FeedRun, kind: HermesToast['kind'], key: string) {
 /** Proactive Workspace message arrived in Main while the owner is elsewhere. */
 export function notifyProactive(sessionId: string) {
   const key = `proactive:${Date.now()}`;
-  pushToast({ id: key, title: 'Hermes punya kabar', body: 'Pesan baru di Main', sessionId, kind: 'done' });
-  void showBrowserNotification('Hermes punya kabar', 'Pesan baru di Main', key, sessionId);
+  pushToast({ id: key, title: ht('hermes.hf.news'), body: ht('hermes.hf.new_main'), sessionId, kind: 'done' });
+  void showBrowserNotification(ht('hermes.hf.news'), ht('hermes.hf.new_main'), key, sessionId);
   bindFocusClear();
   unread += 1;
   setTitleCount();

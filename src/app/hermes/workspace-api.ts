@@ -1,4 +1,5 @@
 // Client helpers + types for the Hermes Workspace API (/api/hermes/workspace/**).
+import { ht } from './i18n-helper';
 export type GoalStatus = 'todo' | 'doing' | 'done' | 'dropped';
 
 export interface GoalTask {
@@ -113,7 +114,7 @@ export async function ws<T>(path: string, init?: { method?: string; body?: unkno
     cache: 'no-store',
   });
   const j = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new WsError(res.status, (j && j.error) || 'Permintaan gagal');
+  if (!res.ok) throw new WsError(res.status, (j && j.error) || ht('hermes.wa.req_fail'));
   return j as T;
 }
 
@@ -148,21 +149,21 @@ export function fmtDue(due: string): string {
 }
 
 export function fmtClock(ms: number): string {
-  return new Date(ms).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+  return new Date(ms).toLocaleTimeString(ht('hermes.loc'), { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' }).replace('.', ':');
 }
 
 export function fmtRel(ms: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ms) / 1000));
-  if (s < 60) return 'baru saja';
-  if (s < 3600) return `${Math.floor(s / 60)} mnt lalu`;
-  if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
-  return `${Math.floor(s / 86400)} hari lalu`;
+  if (s < 60) return ht('hermes.rel.now');
+  if (s < 3600) return ht('hermes.rel.min', { n: Math.floor(s / 60) });
+  if (s < 86400) return ht('hermes.rel.hour', { n: Math.floor(s / 3600) });
+  return ht('hermes.rel.day', { n: Math.floor(s / 86400) });
 }
 
 export function fmtIn(ms: number, now = Date.now()): string {
   const s = Math.round((ms - now) / 1000);
-  if (s <= 60) return 'sebentar lagi';
-  if (s < 3600) return `${Math.round(s / 60)} mnt lagi`;
-  if (s < 86400) return `${Math.floor(s / 3600)} jam ${Math.round((s % 3600) / 60)} mnt lagi`;
-  return `${Math.floor(s / 86400)} hari lagi`;
+  if (s <= 60) return ht('hermes.in.soon');
+  if (s < 3600) return ht('hermes.in.min', { n: Math.round(s / 60) });
+  if (s < 86400) return ht('hermes.in.hm', { h: Math.floor(s / 3600), m: Math.round((s % 3600) / 60) });
+  return ht('hermes.in.day', { n: Math.floor(s / 86400) });
 }

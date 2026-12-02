@@ -39,7 +39,12 @@ interface SelProps {
 }
 type TileProps = { e: Entry; onVideo: (e: Entry) => void; onSend: (t: string) => void; sel: SelProps };
 
-const TYPE_LABEL: Record<string, string> = { motion: 'Gerakan', manual: 'Rekaman', snapshot: 'Foto', upload: 'Unggahan' };
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
+import { ht } from './i18n-helper';
+
+const TYPE_LABEL_KEY: Record<string, MessageKey> = { motion: 'hermes.ga.t.motion', manual: 'hermes.ga.t.manual', snapshot: 'hermes.ga.t.snapshot', upload: 'hermes.ga.t.upload' };
+const typeLabel = (t: string): string => (TYPE_LABEL_KEY[t] ? ht(TYPE_LABEL_KEY[t]) : t);
 const ICON: Record<Entry['kind'], React.ReactNode> = { image: <IconImage size={26} strokeWidth={1.5} />, video: <IconFilm size={26} strokeWidth={1.5} />, audio: <IconVolume size={26} strokeWidth={1.5} />, pdf: <IconFileText size={26} strokeWidth={1.5} />, file: <IconFile size={26} strokeWidth={1.5} /> };
 
 function fmtDur(s: number | null) {
@@ -62,7 +67,7 @@ function toEntries(items: Item[], cams: CameraItem[], idx: MediaIndexItem[]): En
       from: 'Hermes',
       ts: null,
       sub: f.source,
-      chatText: f.ref.startsWith('data:') ? `Lihat berkas ${f.name}` : `Lihat berkas: ${f.ref}`,
+      chatText: f.ref.startsWith('data:') ? ht('hermes.ga.view_file', { name: f.name }) : ht('hermes.ga.view_ref', { ref: f.ref }),
       del: hermesPathOf(f.ref) ? { type: 'hermes', path: hermesPathOf(f.ref)! } : null,
     };
     byKey.set(e.key, e);
@@ -89,8 +94,8 @@ function toEntries(items: Item[], cams: CameraItem[], idx: MediaIndexItem[]): En
       name: m.name,
       from: 'Hermes',
       ts,
-      sub: m.sessionTitle || 'Sesi lain',
-      chatText: `Lihat berkas: ${m.ref}`,
+      sub: m.sessionTitle || ht('hermes.ga.other_session'),
+      chatText: ht('hermes.ga.view_ref', { ref: m.ref }),
       del: hermesPathOf(m.ref) ? { type: 'hermes', path: hermesPathOf(m.ref)! } : null,
     };
     byKey.set(key, e);
@@ -98,18 +103,18 @@ function toEntries(items: Item[], cams: CameraItem[], idx: MediaIndexItem[]): En
   }
   for (const c of cams) {
     const isVideo = c.type === 'motion' || c.type === 'manual' || (c.type === 'upload' && c.duration != null);
-    const when = new Date(c.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = new Date(c.ts).toLocaleString(ht('hermes.loc'), { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     out.push({
       key: `c:${c.id}`,
       kind: isVideo && c.hasFile ? 'video' : 'image',
       src: c.hasFile ? cameraMediaUrl(c.id, isVideo ? 'file' : 'file') : c.hasThumb ? cameraMediaUrl(c.id, 'thumb') : null,
       thumb: c.hasThumb ? cameraMediaUrl(c.id, 'thumb') : c.hasFile && !isVideo ? cameraMediaUrl(c.id, 'file') : null,
       download: c.hasFile ? cameraMediaUrl(c.id, 'file', true) : null,
-      name: `${TYPE_LABEL[c.type] ?? c.type} ${when}`,
+      name: `${typeLabel(c.type)} ${when}`,
       from: 'Kamera',
       ts: c.ts,
-      sub: `${c.source === 'browser' ? 'Perangkat' : 'Server'}${c.duration ? ` · ${fmtDur(c.duration)}` : ''}`,
-      chatText: `Lihat kejadian kamera ${TYPE_LABEL[c.type] ?? c.type} pada ${when} WIB (id ${c.id}) dan jelaskan apa yang perlu diperhatikan.`,
+      sub: `${c.source === 'browser' ? ht('hermes.ga.dev') : ht('hermes.ga.server')}${c.duration ? ` · ${fmtDur(c.duration)}` : ''}`,
+      chatText: ht('hermes.ga.cam_ask', { type: typeLabel(c.type), when, id: c.id }),
       del: { type: 'camera', id: c.id },
     });
   }
@@ -128,6 +133,7 @@ function ImageTile(p: TileProps) {
 }
 
 function TileView({ e, onVideo, onSend, sel, lbOpen, node, boxRef }: TileProps & { lbOpen: (() => void) | null; node: React.ReactNode; boxRef?: React.RefObject<HTMLDivElement | null> }) {
+  const tr = useT();
   const [broken, setBroken] = useState(false);
   const { consumed, ...lp } = useLongPress(sel.onLongPress);
   const media = e.thumb && !broken ? (
@@ -148,7 +154,7 @@ function TileView({ e, onVideo, onSend, sel, lbOpen, node, boxRef }: TileProps &
   return (
     <li className="mb-2.5 break-inside-avoid">
       <div ref={boxRef} className={`group relative overflow-hidden rounded-xl border bg-surface ${sel.selected ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
-        <button type="button" className="relative block w-full text-left" onClick={open} aria-label={sel.selecting ? `${sel.selected ? 'Batal pilih' : 'Pilih'} ${e.name}` : `Buka ${e.name}`} aria-pressed={sel.selecting ? sel.selected : undefined} {...lp}>
+        <button type="button" className="relative block w-full text-left" onClick={open} aria-label={sel.selecting ? `${sel.selected ? tr('hermes.ga.unselect') : tr('hermes.ga.select')} ${e.name}` : tr('hermes.ga.open', { name: e.name })} aria-pressed={sel.selecting ? sel.selected : undefined} {...lp}>
           {media}
           {e.kind === 'video' && (
             <span className="absolute inset-0 flex items-center justify-center bg-black/10" aria-hidden="true">
@@ -160,7 +166,7 @@ function TileView({ e, onVideo, onSend, sel, lbOpen, node, boxRef }: TileProps &
               <IconCheck size={14} />
             </span>
           )}
-          <span className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${e.from === 'Kamera' ? 'bg-brand-600 text-white' : 'bg-ink-950 text-white'}`}>{e.from}</span>
+          <span className={`absolute top-2 left-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${e.from === 'Kamera' ? 'bg-brand-600 text-white' : 'bg-ink-950 text-white'}`}>{e.from === 'Kamera' ? tr('hermes.ga.cam') : e.from}</span>
         </button>
         <div className="space-y-1.5 p-2">
           <div className="truncate text-xs font-semibold text-fg" title={e.name}>{e.name}</div>
@@ -168,14 +174,14 @@ function TileView({ e, onVideo, onSend, sel, lbOpen, node, boxRef }: TileProps &
           {!sel.selecting && (
           <div className="flex items-center gap-1">
             {e.download && (
-              <a href={e.download} download={e.name} className="btn-outline btn-sm min-h-9 flex-1 justify-center" aria-label={`Unduh ${e.name}`}>
-                Unduh
+              <a href={e.download} download={e.name} className="btn-outline btn-sm min-h-9 flex-1 justify-center" aria-label={tr('hermes.ga.dl_n', { name: e.name })}>
+                {tr('hermes.ga.dl')}
               </a>
             )}
             <button type="button" className="btn-outline btn-sm min-h-9 flex-1 justify-center" onClick={() => onSend(e.chatText)}>
-              Ke chat
+              {tr('hermes.ga.to_chat')}
             </button>
-            <IconButton size="sm" variant="ghost" aria-label={e.del ? `Hapus ${e.name}` : `Sembunyikan ${e.name}`} icon={e.del ? <IconTrash size={16} /> : <IconEyeOff size={16} />} onClick={sel.onDelete} className={e.del ? 'text-accent' : ''} />
+            <IconButton size="sm" variant="ghost" aria-label={e.del ? tr('hermes.ga.del_n', { name: e.name }) : tr('hermes.ga.hide_n', { name: e.name })} icon={e.del ? <IconTrash size={16} /> : <IconEyeOff size={16} />} onClick={sel.onDelete} className={e.del ? 'text-accent' : ''} />
           </div>
           )}
         </div>
@@ -186,6 +192,7 @@ function TileView({ e, onVideo, onSend, sel, lbOpen, node, boxRef }: TileProps &
 }
 
 function VideoSheet({ e, onClose }: { e: Entry; onClose: () => void }) {
+  const tr = useT();
   useEffect(() => {
     const k = (ev: KeyboardEvent) => ev.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -202,10 +209,10 @@ function VideoSheet({ e, onClose }: { e: Entry; onClose: () => void }) {
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{e.name}</span>
         {e.download && (
           <a href={e.download} download={e.name} className="btn-sm rounded-lg bg-surface/15 px-3 py-2 text-xs font-semibold hover:bg-surface/25">
-            Unduh
+            {tr('hermes.ga.dl')}
           </a>
         )}
-        <button type="button" className="min-h-11 min-w-11 rounded-lg text-lg hover:bg-surface/15" onClick={onClose} aria-label="Tutup" autoFocus>
+        <button type="button" className="min-h-11 min-w-11 rounded-lg text-lg hover:bg-surface/15" onClick={onClose} aria-label={tr('hermes.ga.close')} autoFocus>
           <IconX size={14} />
         </button>
       </div>
@@ -221,6 +228,7 @@ function VideoSheet({ e, onClose }: { e: Entry; onClose: () => void }) {
 }
 
 export default function GalleryPanel({ items, visible, onSendToChat }: { items: Item[]; visible: boolean; onSendToChat: (text: string) => void }) {
+  const tr = useT();
   const [cams, setCams] = useState<CameraItem[]>([]);
   const [camAvail, setCamAvail] = useState<boolean | null>(null);
   const [type, setType] = useState<'semua' | 'gambar' | 'video' | 'lain'>('semua');
@@ -306,9 +314,9 @@ export default function GalleryPanel({ items, visible, onSendToChat }: { items: 
       if (camIds.size) setCams((c) => c.filter((x) => !camIds.has(x.id)));
       void loadStorage();
     }
-    if (r.outside) toast.error(`${r.outside} berkas tidak bisa dihapus`, 'Berkas itu ada di luar folder Hermes (mis. Dokumen), hapus lewat laptop.');
-    if (r.failed - r.outside > 0) toast.error(`${r.failed - r.outside} berkas gagal dihapus`, 'Mungkin sedang dipakai atau rekaman masih berjalan.');
-    if (r.deleted) toast.ok(`${r.deleted} berkas dihapus`, r.freed ? `${fmtBytes(r.freed)} dibebaskan di laptop server.` : undefined);
+    if (r.outside) toast.error(tr('hermes.ga.out_n', { n: r.outside }), tr('hermes.ga.out_sub'));
+    if (r.failed - r.outside > 0) toast.error(tr('hermes.ga.fail_n', { n: r.failed - r.outside }), tr('hermes.ga.fail_sub'));
+    if (r.deleted) toast.ok(tr('hermes.ga.del_n_ok', { n: r.deleted }), r.freed ? tr('hermes.ga.freed', { size: fmtBytes(r.freed) }) : undefined);
     else if (r.hidden && !r.failed) toast.info(`${r.hidden} item disembunyikan`);
     if (sel.on && shown.length - r.removed.length <= 0) sel.exit();
   };
@@ -324,35 +332,35 @@ export default function GalleryPanel({ items, visible, onSendToChat }: { items: 
     <div className="flex h-full min-h-0 flex-col">
       <div className="space-y-2 border-b border-line p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" className="ui-press min-h-8 min-w-0 truncate text-left text-xs text-fg-muted hover:text-fg [@media(pointer:coarse)]:min-h-11" onClick={() => setCleanOpen(true)} aria-label="Buka pengaturan pembersihan">
-            {storage ? usageLine(storage) : 'Pembersihan'} · <span className="font-semibold text-fg underline">Bersihkan</span>
+          <button type="button" className="ui-press min-h-8 min-w-0 truncate text-left text-xs text-fg-muted hover:text-fg [@media(pointer:coarse)]:min-h-11" onClick={() => setCleanOpen(true)} aria-label={tr('hermes.ga.open_clean')}>
+            {storage ? usageLine(storage) : tr('hermes.ga.cleanup')} · <span className="font-semibold text-fg underline">{tr('hermes.ga.clean')}</span>
           </button>
           <SelectBar on={sel.on} count={chosen.length} total={shown.length} onEnter={() => sel.enter()} onExit={sel.exit} onAll={() => sel.setAll(shown.map((e) => e.key))} onNone={() => sel.setAll([])} onDelete={() => ask(chosen)} busy={delBusy} />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Jenis">
-          {chip(type, setType, 'semua', 'Semua')}
-          {chip(type, setType, 'gambar', 'Gambar')}
-          {chip(type, setType, 'video', 'Video')}
-          {chip(type, setType, 'lain', 'Berkas')}
+        <div className="flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label={tr('hermes.ga.kind')}>
+          {chip(type, setType, 'semua', tr('hermes.ga.all'))}
+          {chip(type, setType, 'gambar', tr('hermes.ga.img'))}
+          {chip(type, setType, 'video', tr('hermes.ga.vid'))}
+          {chip(type, setType, 'lain', tr('hermes.ga.files'))}
         </div>
-        <div className="flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label="Sumber dan waktu">
-          {chip(from, setFrom, 'semua', 'Semua sumber')}
-          {chip(from, setFrom, 'Hermes', 'Chat Hermes')}
-          {camAvail && chip(from, setFrom, 'Kamera', 'Kamera')}
+        <div className="flex gap-1.5 overflow-x-auto" role="radiogroup" aria-label={tr('hermes.ga.src_time')}>
+          {chip(from, setFrom, 'semua', tr('hermes.ga.all_src'))}
+          {chip(from, setFrom, 'Hermes', tr('hermes.ga.hermes_chat'))}
+          {camAvail && chip(from, setFrom, 'Kamera', tr('hermes.ga.cam'))}
           <span className="mx-1 w-px shrink-0 bg-press" aria-hidden="true" />
-          {chip(when, setWhen, 'semua', 'Kapan saja')}
-          {chip(when, setWhen, 'hari', '24 jam')}
-          {chip(when, setWhen, 'minggu', '7 hari')}
+          {chip(when, setWhen, 'semua', tr('hermes.ga.any_time'))}
+          {chip(when, setWhen, 'hari', tr('hermes.ga.24h'))}
+          {chip(when, setWhen, 'minggu', tr('hermes.ga.7d'))}
         </div>
-        {idxState === 'loading' && <p className="text-[11px] text-fg-subtle">Memuat berkas dari sesi lain…</p>}
-        {idxState === 'fail' && <p className="text-[11px] text-fg-subtle">Berkas dari sesi lain belum bisa dimuat; hanya chat ini yang tampil.</p>}
-        {camAvail === false && <p className="text-[11px] text-fg-subtle">Pustaka kamera belum aktif; hanya berkas dari chat ini yang tampil.</p>}
-        {sent && <p className="text-xs font-semibold text-emerald-700" role="status">Ditambahkan ke kotak pesan</p>}
+        {idxState === 'loading' && <p className="text-[11px] text-fg-subtle">{tr('hermes.ga.idx_loading')}</p>}
+        {idxState === 'fail' && <p className="text-[11px] text-fg-subtle">{tr('hermes.ga.idx_fail')}</p>}
+        {camAvail === false && <p className="text-[11px] text-fg-subtle">{tr('hermes.ga.cam_off')}</p>}
+        {sent && <p className="text-xs font-semibold text-emerald-700" role="status">{tr('hermes.ga.sent')}</p>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {shown.length === 0 ? (
-          <EmptyState icon={<IconImage size={18} />} title="Galeri masih kosong">
-            Gambar, video, dan berkas dari chat ini serta rekaman kamera rumah berkumpul di sini.
+          <EmptyState icon={<IconImage size={18} />} title={tr('hermes.ga.empty')}>
+            {tr('hermes.ga.empty_hint')}
           </EmptyState>
         ) : (
           <GalleryProvider>
@@ -376,7 +384,7 @@ export default function GalleryPanel({ items, visible, onSendToChat }: { items: 
       </div>
       {video && <VideoSheet e={video} onClose={() => setVideo(null)} />}
       <DeleteDialog open={!!pending} deletable={nDel} hideOnly={(pending?.length ?? 0) - nDel} busy={delBusy} onConfirm={() => void confirmDelete()} onClose={() => !delBusy && setPending(null)} />
-      <Dialog open={cleanOpen} onClose={() => setCleanOpen(false)} title="Pembersihan penyimpanan" footer={<Button variant="secondary" onClick={() => setCleanOpen(false)}>Tutup</Button>}>
+      <Dialog open={cleanOpen} onClose={() => setCleanOpen(false)} title={tr('hermes.ga.clean_title')} footer={<Button variant="secondary" onClick={() => setCleanOpen(false)}>{tr('hermes.ga.close')}</Button>}>
         <MediaCleanupSection onChanged={() => void loadStorage()} />
       </Dialog>
     </div>

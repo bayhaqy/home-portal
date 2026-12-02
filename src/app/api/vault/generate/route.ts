@@ -16,6 +16,6 @@ export async function POST(req: NextRequest) {
     vaultAudit(req, g.user, 'vault.generate', o.passphrase ? `passphrase words=${o.words}` : `password length=${o.length}`);
     return NextResponse.json({ value }, { headers: NO_STORE });
   } catch (e) {
-    return bwErrorResponse(e);
+    return bwErrorResponse(e, req);
   }
 }

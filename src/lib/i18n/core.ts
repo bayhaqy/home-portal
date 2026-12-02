@@ -15,9 +15,9 @@ export function normalizeLocale(v: string | null | undefined): Locale | null {
   return s === 'en' || s === 'id' ? s : null;
 }
 
-/** Locale used when the visitor has not chosen one (env HOME_DEFAULT_LOCALE, default "en"). Server only. */
+/** Locale used when the visitor has not chosen one (env HOME_DEFAULT_LOCALE, default "id"). Server only. */
 export function defaultLocale(): Locale {
-  return normalizeLocale(process.env.HOME_DEFAULT_LOCALE) ?? 'en';
+  return normalizeLocale(process.env.HOME_DEFAULT_LOCALE) ?? 'id';
 }
 
 export function translate(locale: Locale, key: MessageKey, vars?: Vars): string {

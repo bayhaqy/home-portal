@@ -1,18 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { gatewayDown, hermesFetch, relayJson } from '@/lib/hermes';
 import { isRunError } from '@/lib/hermes-runs';
+import { defaultLocale, makeT, reqT } from '@/lib/i18n/core';
 
 /** Map a manager error to an HTTP response (429 carries Retry-After). */
-export function failResponse(e: unknown): NextResponse {
+export function failResponse(e: unknown, req?: NextRequest): NextResponse {
+  const tr = req ? reqT(req) : makeT(defaultLocale());
   if (isRunError(e)) {
     const headers: Record<string, string> = {};
     if (e.status === 429 && e.retryAfter) headers['Retry-After'] = String(e.retryAfter);
     if (e.status >= 500) console.error('[hermes.runs]', e.status, e.message);
-    const msg = e.status >= 500 ? 'Terjadi kesalahan pada server' : e.message;
+    const msg = e.status >= 500 ? tr('hermes.api.server_error') : e.message;
     return NextResponse.json({ error: msg, ...(e.code ? { code: e.code } : {}) }, { status: e.status, headers });
   }
   console.error('[hermes.runs] unexpected', e instanceof Error ? e.message : 'error');
-  return NextResponse.json({ error: 'Terjadi kesalahan pada server' }, { status: 500 });
+  return NextResponse.json({ error: tr('hermes.api.server_error') }, { status: 500 });
 }
 
 export async function readJson(req: NextRequest): Promise<Record<string, unknown>> {

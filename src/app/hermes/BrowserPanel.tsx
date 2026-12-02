@@ -7,6 +7,9 @@
 // canvas; all geometry lives in src/lib/browser-view.ts (unit-tested).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/core';
+import { ht } from './i18n-helper';
 import {
   actualZoom,
   clampView,
@@ -58,12 +61,12 @@ function modifiers(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shi
 const BUTTONS = ['left', 'middle', 'right'] as const;
 const MODE_KEY = 'hermes.browser.orient';
 const MODES: OrientMode[] = ['native', 'auto', 'portrait', 'landscape'];
-const MODE_LABEL: Record<OrientMode, string> = { native: 'Fit laptop', auto: 'Isi panel', portrait: 'Potret', landscape: 'Lanskap' };
-const MODE_TIP: Record<OrientMode, string> = {
-  native: 'Fit layar laptop: tampilan asli jendela Chrome di laptop, diskalakan agar muat di panel (tanpa mengubah ukuran jendela)',
-  auto: 'Isi panel: halaman ditata ulang mengikuti bentuk panel, tanpa bilah kosong (menyesuaikan ukuran tampilan Chrome saat panel dibuka)',
-  portrait: 'Potret: tampilan ponsel 390x844',
-  landscape: 'Lanskap: tampilan desktop 1280x720',
+const MODE_LABEL: Record<OrientMode, MessageKey> = { native: 'hermes.br.mode.native', auto: 'hermes.br.mode.auto', portrait: 'hermes.br.mode.portrait', landscape: 'hermes.br.mode.landscape' };
+const MODE_TIP: Record<OrientMode, MessageKey> = {
+  native: 'hermes.br.tip.native',
+  auto: 'hermes.br.tip.auto',
+  portrait: 'hermes.br.tip.portrait',
+  landscape: 'hermes.br.tip.landscape',
 };
 const MODE_ICON: Record<OrientMode, IconName> = { native: 'laptop', auto: 'fill', portrait: 'phone', landscape: 'landscape' };
 const IDENTITY: View = { z: 1, tx: 0, ty: 0 };
@@ -125,6 +128,7 @@ export default function BrowserPanel({
   visible: boolean;
   onState?: (s: BrowserState) => void;
 }) {
+  const tr = useT();
   const wsRef = useRef<WebSocket | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -329,7 +333,7 @@ export default function BrowserPanel({
                   ? { w: Math.round(Number(w.w)), h: Math.round(Number(w.h)), dpr: Number(w.dpr) || 1, sw: Number(w.sw) || 0, sh: Number(w.sh) || 0 }
                   : null,
             });
-            if (m.busy === true) flash('Perangkat lain sedang mengatur ukuran browser, jadi tampilan ini mengikuti ukuran itu.');
+            if (m.busy === true) flash(ht('hermes.br.busy'));
             break;
           }
           case 'newtab':
@@ -342,7 +346,7 @@ export default function BrowserPanel({
             setHolder((m.holder as Holder) ?? null);
             break;
           case 'error':
-            flash(typeof m.message === 'string' ? m.message : 'Terjadi kesalahan.');
+            flash(typeof m.message === 'string' ? m.message : ht('hermes.br.error'));
             break;
           default:
             break;
@@ -695,7 +699,7 @@ export default function BrowserPanel({
     e.preventDefault();
     const u = normalizeUrlInput(urlInput);
     if (!u) {
-      flash('Alamat tidak valid. Hanya http:// atau https:// (atau kata kunci pencarian).');
+      flash(ht('hermes.br.bad_url'));
       return;
     }
     send({ t: 'nav', a: 'goto', url: u });
@@ -704,7 +708,7 @@ export default function BrowserPanel({
 
   const newTab = () => {
     if (!controlling) {
-      flash('Ambil alih dulu untuk membuka tab baru.');
+      flash(ht('hermes.br.take_newtab'));
       return;
     }
     send({ t: 'newtab' });
@@ -715,7 +719,7 @@ export default function BrowserPanel({
   };
   const openUrlBar = () => {
     if (!controlling) {
-      flash('Ambil alih dulu untuk mengetik alamat.');
+      flash(ht('hermes.br.take_type'));
       return;
     }
     setUrlInput(page.url === 'about:blank' ? '' : page.url);
@@ -726,14 +730,14 @@ export default function BrowserPanel({
   const statusText =
     conn !== 'open'
       ? conn === 'connecting'
-        ? 'Menghubungkan…'
-        : 'Terputus, mencoba lagi…'
+        ? tr('hermes.br.connecting')
+        : tr('hermes.br.reconnecting')
       : available === false
-        ? reason || 'Browser Hermes belum berjalan.'
+        ? reason || tr('hermes.br.not_running')
         : available === null
-          ? 'Mencari browser Hermes…'
+          ? tr('hermes.br.searching')
           : !hasFrame
-            ? 'Menunggu tampilan…'
+            ? tr('hermes.br.waiting_frame')
             : '';
 
   const zoomed = cview.z > 1.01;
@@ -744,15 +748,15 @@ export default function BrowserPanel({
   const infoText = !pageSize
     ? ''
     : vinfo.emulated
-      ? `${MODE_LABEL[mode]} ${pageSize}`
+      ? `${tr(MODE_LABEL[mode])} ${pageSize}`
       : vinfo.win
-        ? `Laptop ${vinfo.win.w}×${vinfo.win.h}`
+        ? tr('hermes.br.info.laptop', { w: vinfo.win.w, h: vinfo.win.h })
         : pageSize;
   const infoTip = vinfo.emulated
-    ? `Ukuran halaman ${pageSize} px (disesuaikan sementara selama panel dibuka). Tampil ${Math.round(shown * 100)}%.`
+    ? tr('hermes.br.tip.emulated', { size: pageSize, pct: Math.round(shown * 100) })
     : vinfo.win
-      ? `Jendela Chrome di laptop: ${vinfo.win.w}×${vinfo.win.h} px (CSS), skala layar ${vinfo.win.dpr}x, layar ${vinfo.win.sw}×${vinfo.win.sh}. Tampil ${Math.round(shown * 100)}% dari ukuran asli.`
-      : `Ukuran halaman ${pageSize} px. Tampil ${Math.round(shown * 100)}% dari ukuran asli.`;
+      ? tr('hermes.br.tip.win', { w: vinfo.win.w, h: vinfo.win.h, dpr: vinfo.win.dpr, sw: vinfo.win.sw, sh: vinfo.win.sh, pct: Math.round(shown * 100) })
+      : tr('hermes.br.tip.page', { size: pageSize, pct: Math.round(shown * 100) });
 
   const content = (
     <div className="flex h-full min-h-0 flex-col bg-white">
@@ -763,22 +767,22 @@ export default function BrowserPanel({
             <span
               className={`mx-1 inline-block h-2 w-2 shrink-0 rounded-full ${available ? 'bg-emerald-500' : 'bg-neutral-300'}`}
               role="img"
-              aria-label={available ? 'Browser Hermes berjalan' : 'Browser Hermes belum berjalan'}
+              aria-label={available ? tr('hermes.br.running') : tr('hermes.br.not_running_short')}
             />
             <button
               type="button"
               aria-pressed={follow}
               disabled={!available}
               onClick={() => send({ t: 'tab', id: null })}
-              title={follow ? 'Mengikuti tab yang sedang dipakai Hermes' : 'Kembali mengikuti tab yang dipakai Hermes'}
-              aria-label={follow ? 'Mengikuti tab Hermes' : 'Ikuti tab Hermes'}
+              title={follow ? tr('hermes.br.following_title') : tr('hermes.br.follow_back_title')}
+              aria-label={follow ? tr('hermes.br.following') : tr('hermes.br.follow')}
               className={IBTN}
             >
               <Ico n="eye" />
               <span className="hidden sm:inline">{follow ? 'Ikuti Hermes' : 'Ikuti'}</span>
             </button>
-            <div ref={stripRef} role="tablist" aria-label="Tab browser" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-              {tabs.length === 0 && <span className="px-2 text-xs text-neutral-400">Tidak ada tab</span>}
+            <div ref={stripRef} role="tablist" aria-label={tr('hermes.br.tabs')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+              {tabs.length === 0 && <span className="px-2 text-xs text-neutral-400">{tr('hermes.br.no_tabs')}</span>}
               {tabs.map((t) => {
                 const on = t.id === active;
                 return (
@@ -801,8 +805,8 @@ export default function BrowserPanel({
                     {controlling && tabs.length > 1 && (
                       <button
                         type="button"
-                        aria-label={`Tutup tab ${tabLabel(t).slice(0, 30)}`}
-                        title="Tutup tab"
+                        aria-label={tr('hermes.br.close_tab_n', { name: tabLabel(t).slice(0, 30) })}
+                        title={tr('hermes.br.close_tab')}
                         onClick={() => closeTab(t.id)}
                         className={`mr-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-md ${on ? 'hover:bg-white/20' : 'hover:bg-neutral-300'}`}
                       >
@@ -817,8 +821,8 @@ export default function BrowserPanel({
               type="button"
               onClick={newTab}
               disabled={!available || conn !== 'open'}
-              aria-label="Tab baru"
-              title={controlling ? 'Tab baru' : 'Tab baru (ambil alih dulu)'}
+              aria-label={tr('hermes.br.new_tab')}
+              title={controlling ? tr('hermes.br.new_tab') : tr('hermes.br.new_tab_take')}
               className={IBTN}
             >
               <Ico n="plus" />
@@ -829,13 +833,13 @@ export default function BrowserPanel({
           <div className="flex items-center gap-1 border-b border-neutral-100 px-2 py-1 text-xs">
             {controlling && (
               <>
-                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'back' })} aria-label="Kembali" title="Kembali">
+                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'back' })} aria-label={tr('hermes.br.back')} title={tr('hermes.br.back')}>
                   <Ico n="back" />
                 </button>
-                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'forward' })} aria-label="Maju" title="Maju">
+                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'forward' })} aria-label={tr('hermes.br.forward')} title={tr('hermes.br.forward')}>
                   <Ico n="forward" />
                 </button>
-                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'reload' })} aria-label="Muat ulang" title="Muat ulang">
+                <button type="button" className={IBTN} onClick={() => send({ t: 'nav', a: 'reload' })} aria-label={tr('hermes.br.reload')} title={tr('hermes.br.reload')}>
                   <Ico n="reload" />
                 </button>
               </>
@@ -843,14 +847,14 @@ export default function BrowserPanel({
             {controlling && editingUrl ? (
               <form onSubmit={go} className="flex min-w-0 flex-1 gap-1">
                 <label htmlFor="hb-url" className="sr-only">
-                  Alamat
+                  {tr('hermes.br.address')}
                 </label>
                 <input
                   id="hb-url"
                   className="input !min-h-8 !py-0 !text-xs"
                   value={urlInput}
                   onChange={(e) => setUrlInput(e.target.value)}
-                  placeholder="Ketik alamat atau cari…"
+                  placeholder={tr('hermes.br.address_ph')}
                   autoFocus
                   inputMode="url"
                   autoCapitalize="off"
@@ -858,10 +862,10 @@ export default function BrowserPanel({
                   spellCheck={false}
                 />
                 <button type="submit" className="btn-outline btn-sm">
-                  Buka
+                  {tr('hermes.br.go')}
                 </button>
                 <button type="button" className="btn-ghost btn-sm" onClick={() => setEditingUrl(false)}>
-                  Batal
+                  {tr('hermes.br.cancel')}
                 </button>
               </form>
             ) : (
@@ -872,14 +876,14 @@ export default function BrowserPanel({
                 onClick={openUrlBar}
               >
                 {page.title ? <span className="font-sans font-semibold text-ink-950">{page.title} · </span> : null}
-                {page.url === 'about:blank' ? 'Tab baru — ketuk untuk mengetik alamat' : page.url || '—'}
+                {page.url === 'about:blank' ? tr('hermes.br.blank_hint') : page.url || '—'}
               </button>
             )}
             {!(controlling && editingUrl) &&
               (controlling ? (
-                <button type="button" className="btn-primary btn-sm shrink-0" onClick={release} title="Serahkan kendali browser kembali ke Hermes">
-                  Kembalikan
-                  <span className="hidden sm:inline">&nbsp;ke Hermes</span>
+                <button type="button" className="btn-primary btn-sm shrink-0" onClick={release} title={tr('hermes.br.release_title')}>
+                  {tr('hermes.br.release')}
+                  <span className="hidden sm:inline">{tr('hermes.br.to_hermes')}</span>
                 </button>
               ) : (
                 <button
@@ -887,10 +891,10 @@ export default function BrowserPanel({
                   className="btn-dark btn-sm inline-flex shrink-0 items-center gap-1"
                   onClick={take}
                   disabled={!available || conn !== 'open'}
-                  title={holder && !holder.you ? `Dikendalikan oleh ${holder.username}` : 'Ambil alih kendali browser (klik dan ketik sendiri)'}
+                  title={holder && !holder.you ? tr('hermes.br.held_by', { name: holder.username }) : tr('hermes.br.take_title')}
                 >
                   <Ico n="hand" className="h-4 w-4" />
-                  Ambil alih
+                  {tr('hermes.br.take')}
                 </button>
               ))}
           </div>
@@ -898,8 +902,8 @@ export default function BrowserPanel({
       )}
 
       {/* View toolbar: size mode, zoom, expand */}
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-neutral-200 px-2 py-1 [scrollbar-width:none]" role="toolbar" aria-label="Tampilan browser">
-        <div className="flex shrink-0 rounded-xl bg-neutral-100 p-0.5" role="radiogroup" aria-label="Ukuran tampilan">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-neutral-200 px-2 py-1 [scrollbar-width:none]" role="toolbar" aria-label={tr('hermes.br.view_toolbar')}>
+        <div className="flex shrink-0 rounded-xl bg-neutral-100 p-0.5" role="radiogroup" aria-label={tr('hermes.br.size_group')}>
           {MODES.map((m) => (
             <button
               key={m}
@@ -907,34 +911,34 @@ export default function BrowserPanel({
               role="radio"
               aria-checked={mode === m}
               onClick={() => changeMode(m)}
-              title={MODE_TIP[m]}
-              aria-label={`${MODE_LABEL[m]}. ${MODE_TIP[m]}`}
+              title={tr(MODE_TIP[m])}
+              aria-label={`${tr(MODE_LABEL[m])}. ${tr(MODE_TIP[m])}`}
               className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-600 ${
                 mode === m ? 'bg-white text-ink-950 shadow-sm' : 'text-neutral-500 hover:text-ink-950'
               } ${m === 'portrait' || m === 'landscape' ? '' : ''}`}
             >
               <Ico n={MODE_ICON[m]} className="h-4 w-4" />
-              <span className={m === 'portrait' || m === 'landscape' ? 'hidden md:inline' : mode === m ? '' : 'hidden sm:inline'}>{MODE_LABEL[m]}</span>
+              <span className={m === 'portrait' || m === 'landscape' ? 'hidden md:inline' : mode === m ? '' : 'hidden sm:inline'}>{tr(MODE_LABEL[m])}</span>
             </button>
           ))}
         </div>
         <div className="flex shrink-0 items-center" role="group" aria-label="Zoom">
-          <button type="button" className={IBTN} onClick={() => zoomTo(cview.z / 1.4)} disabled={!zoomed} aria-label="Perkecil" title="Perkecil (Ctrl + roda mouse)">
+          <button type="button" className={IBTN} onClick={() => zoomTo(cview.z / 1.4)} disabled={!zoomed} aria-label={tr('hermes.br.zoom_out')} title={tr('hermes.br.zoom_out_tip')}>
             <Ico n="minus" />
           </button>
           <button
             type="button"
             className={`${IBTN} w-12 tabular-nums`}
             onClick={zoomFit}
-            aria-label="Pas ke layar"
-            title="Pas ke layar (ketuk dua kali di layar)"
+            aria-label={tr('hermes.br.fit')}
+            title={tr('hermes.br.fit_tip')}
           >
-            {zoomed ? `${Math.round(cview.z * 100)}%` : 'Pas'}
+            {zoomed ? `${Math.round(cview.z * 100)}%` : tr('hermes.br.fit_short')}
           </button>
-          <button type="button" className={IBTN} onClick={() => zoomTo(cview.z * 1.4)} disabled={cview.z >= 5} aria-label="Perbesar" title="Perbesar (Ctrl + roda mouse)">
+          <button type="button" className={IBTN} onClick={() => zoomTo(cview.z * 1.4)} disabled={cview.z >= 5} aria-label={tr('hermes.br.zoom_in')} title={tr('hermes.br.zoom_in_tip')}>
             <Ico n="plus" />
           </button>
-          <button type="button" className={IBTN} onClick={zoomActual} aria-label="Ukuran asli 1 banding 1" title="Ukuran asli (1:1)">
+          <button type="button" className={IBTN} onClick={zoomActual} aria-label={tr('hermes.br.actual')} title={tr('hermes.br.actual_tip')}>
             <Ico n="actual" />
           </button>
           {zoomed && controlling && (
@@ -943,8 +947,8 @@ export default function BrowserPanel({
               className={IBTN}
               aria-pressed={panMode}
               onClick={() => setPanMode((p) => !p)}
-              title="Mode geser: seret untuk menggeser tampilan"
-              aria-label="Mode geser"
+              title={tr('hermes.br.pan_tip')}
+              aria-label={tr('hermes.br.pan')}
             >
               <Ico n="move" />
             </button>
@@ -961,12 +965,12 @@ export default function BrowserPanel({
             </span>
           )}
           {controlling && (
-            <button type="button" className={`${IBTN} lg:hidden`} onClick={() => kbRef.current?.focus()} aria-label="Buka keyboard" title="Buka keyboard layar">
+            <button type="button" className={`${IBTN} lg:hidden`} onClick={() => kbRef.current?.focus()} aria-label={tr('hermes.br.kb')} title={tr('hermes.br.kb_tip')}>
               <Ico n="keyboard" />
             </button>
           )}
           {expanded && (
-            <button type="button" className={IBTN} onClick={() => setBarsHidden((b) => !b)} aria-pressed={barsHidden} aria-label="Sembunyikan bilah" title="Sembunyikan bilah atas">
+            <button type="button" className={IBTN} onClick={() => setBarsHidden((b) => !b)} aria-pressed={barsHidden} aria-label={tr('hermes.br.hide_bar')} title={tr('hermes.br.hide_bar_tip')}>
               <Ico n="chevup" />
             </button>
           )}
@@ -975,8 +979,8 @@ export default function BrowserPanel({
             className={IBTN}
             onClick={expanded ? closeExpanded : openExpanded}
             disabled={!available}
-            aria-label={expanded ? 'Tutup tampilan besar' : 'Perluas tampilan'}
-            title={expanded ? 'Tutup tampilan besar (Esc)' : 'Perluas: tampilan besar hampir layar penuh'}
+            aria-label={expanded ? tr('hermes.br.close_big') : tr('hermes.br.expand')}
+            title={expanded ? tr('hermes.br.close_big_tip') : tr('hermes.br.expand_tip')}
           >
             <Ico n={expanded ? 'shrink' : 'expand'} />
           </button>
@@ -986,12 +990,12 @@ export default function BrowserPanel({
       {/* Control banner */}
       {controlling ? (
         <div className="flex flex-wrap items-center gap-2 bg-brand-600 px-3 py-1 text-xs font-semibold text-white" role="status">
-          <span>Anda mengendalikan browser.</span>
-          <span className="hidden font-normal opacity-90 sm:inline">Hermes tidak bisa dijeda otomatis — agen mungkin tetap bertindak jika sedang berjalan.</span>
+          <span>{tr('hermes.br.you_control')}</span>
+          <span className="hidden font-normal opacity-90 sm:inline">{tr('hermes.br.no_pause')}</span>
         </div>
       ) : holder ? (
         <div className="bg-ink-950 px-3 py-1 text-xs text-white" role="status">
-          Dikendalikan oleh {holder.username} dari perangkat lain.
+          {tr('hermes.br.held_other', { name: holder.username })}
         </div>
       ) : null}
 
@@ -1003,7 +1007,7 @@ export default function BrowserPanel({
         <canvas
           ref={canvasRef}
           tabIndex={controlling ? 0 : -1}
-          aria-label={controlling ? 'Layar browser Hermes — Anda mengendalikan' : 'Layar browser Hermes (hanya lihat)'}
+          aria-label={controlling ? tr('hermes.br.canvas_ctl') : tr('hermes.br.canvas_view')}
           role="img"
           className={`absolute top-0 left-0 touch-none bg-white outline-none ${hasFrame ? '' : 'invisible'} ${
             panMode || !controlling ? (zoomed ? 'cursor-grab' : 'cursor-default') : 'cursor-default'
@@ -1027,25 +1031,25 @@ export default function BrowserPanel({
         {tiny && (
           <div className="absolute inset-x-2 bottom-2 flex items-center gap-2 rounded-xl bg-ink-950/90 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-sm" role="note">
             <span className="min-w-0 flex-1">
-              Layar laptop diperkecil ke {Math.round(shown * 100)}% agar muat. Pilih <strong>Isi panel</strong> atau <strong>Perluas</strong> untuk tampilan yang lebih jelas.
+              {tr('hermes.br.tiny_a', { pct: Math.round(shown * 100) })} <strong>{tr('hermes.br.mode.auto')}</strong> {tr('hermes.br.tiny_b')} <strong>{tr('hermes.br.expand_short')}</strong> {tr('hermes.br.tiny_c')}
             </span>
             <button type="button" className="shrink-0 rounded-lg bg-white/15 px-2 py-1 font-semibold hover:bg-white/25" onClick={() => changeMode('auto')}>
-              Isi panel
+              {tr('hermes.br.mode.auto')}
             </button>
             <button type="button" className="shrink-0 rounded-lg bg-white/15 px-2 py-1 font-semibold hover:bg-white/25" onClick={openExpanded}>
-              Perluas
+              {tr('hermes.br.expand_short')}
             </button>
-            <button type="button" className="shrink-0 rounded-lg p-1 hover:bg-white/20" onClick={() => setHintOff(true)} aria-label="Tutup petunjuk" title="Tutup petunjuk">
+            <button type="button" className="shrink-0 rounded-lg p-1 hover:bg-white/20" onClick={() => setHintOff(true)} aria-label={tr('hermes.br.close_hint')} title={tr('hermes.br.close_hint')}>
               <Ico n="close" className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
         {barsHidden && expanded && (
           <div className="absolute top-2 right-2 flex items-center gap-1 rounded-xl bg-ink-950/80 p-1 text-white backdrop-blur-sm">
-            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white" onClick={() => setBarsHidden(false)} aria-label="Tampilkan bilah" title="Tampilkan bilah">
+            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white" onClick={() => setBarsHidden(false)} aria-label={tr('hermes.br.show_bar')} title={tr('hermes.br.show_bar')}>
               <Ico n="chevup" className="h-[18px] w-[18px] rotate-180" />
             </button>
-            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white" onClick={closeExpanded} aria-label="Tutup tampilan besar" title="Tutup (Esc)">
+            <button type="button" className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white" onClick={closeExpanded} aria-label={tr('hermes.br.close_big')} title={tr('hermes.br.close_esc')}>
               <Ico n="close" className="h-[18px] w-[18px]" />
             </button>
           </div>
@@ -1055,8 +1059,7 @@ export default function BrowserPanel({
             <span>{statusText}</span>
             {available === false && (
               <span className="max-w-xs text-xs text-neutral-500">
-                Browser akan muncul di sini otomatis saat Hermes mulai menjelajah web. Jika Hermes memakai Chrome biasa lewat computer use, pilih
-                &quot;Layar PC&quot;.
+                {tr('hermes.br.empty_hint1')} {tr('hermes.br.empty_hint2')}
               </span>
             )}
           </div>
@@ -1068,7 +1071,7 @@ export default function BrowserPanel({
         )}
         <input
           ref={kbRef}
-          aria-label="Ketik ke browser"
+          aria-label={tr('hermes.br.type_to')}
           className="absolute -left-[9999px] h-px w-px opacity-0"
           autoCapitalize="off"
           autoCorrect="off"
@@ -1085,16 +1088,16 @@ export default function BrowserPanel({
   return (
     <>
       <div className="flex h-full items-center justify-center bg-neutral-900 p-6 text-center text-xs text-neutral-400">
-        Browser ditampilkan dalam tampilan besar.
+        {tr('hermes.br.big_shown')}
         <button type="button" className="ml-2 underline" onClick={closeExpanded}>
-          Kembalikan ke panel
+          {tr('hermes.br.back_to_panel')}
         </button>
       </div>
       {createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Browser Hermes, tampilan besar"
+          aria-label={tr('hermes.br.big_dialog')}
           className="fixed inset-0 z-[300] h-[100dvh] bg-white pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
         >
           {content}

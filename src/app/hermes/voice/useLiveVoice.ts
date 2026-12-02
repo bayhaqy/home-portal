@@ -17,7 +17,6 @@ import {
   commentaryEvent,
   limitVerdict,
   liveCostUsd,
-  liveErrorMessage,
   mapLiveEvent,
   splitCommentary,
   thinkingEvent,
@@ -26,7 +25,8 @@ import {
 import type { Phase } from './machine';
 import type { VoiceSettings } from './settings';
 import { SentenceChunker, cleanForSpeech, remainderToSpeak, wantsLook } from './text';
-import { toolHint } from './tool-hint';
+import { toolHintT, liveErrorT } from './voice-i18n';
+import { ht } from '../i18n-helper';
 
 export type LiveStatus = 'off' | 'connecting' | 'live' | 'closing';
 export type LiveConfirm = 'max' | 'idle' | null;
@@ -61,17 +61,17 @@ interface Opts {
 }
 
 const MIC_ERR: Record<string, string> = {
-  NotAllowedError: 'Izin mikrofon ditolak. Klik ikon gembok di address bar, izinkan Mikrofon untuk situs ini, lalu tekan "Mulai Live" lagi.',
-  SecurityError: 'Izin mikrofon ditolak. Klik ikon gembok di address bar, izinkan Mikrofon untuk situs ini, lalu tekan "Mulai Live" lagi.',
-  NotFoundError: 'Mikrofon tidak ditemukan. Sambungkan mikrofon atau headset lalu coba lagi.',
-  NotReadableError: 'Mikrofon sedang dipakai aplikasi lain. Tutup aplikasi itu lalu coba lagi.',
+  get NotAllowedError() { return ht('hermes.vo.l.mic_denied'); },
+  get SecurityError() { return ht('hermes.vo.l.mic_denied'); },
+  get NotFoundError() { return ht('hermes.vo.l.mic_none'); },
+  get NotReadableError() { return ht('hermes.vo.l.mic_busy'); },
 };
 
 /** Cached (60 s) readiness check; never throws, never starts anything. */
 let statusCache: { at: number; v: LiveStatusInfo } | null = null;
 export async function fetchLiveStatus(force = false): Promise<LiveStatusInfo> {
   if (!force && statusCache && Date.now() - statusCache.at < 60_000) return statusCache.v;
-  let v: LiveStatusInfo = { available: false, reason: 'Hermes tidak dapat dihubungi.' };
+  let v: LiveStatusInfo = { available: false, reason: ht('hermes.vo.unreach_dot') };
   try {
     const r = await fetch('/api/hermes/voice/live/status', { cache: 'no-store' });
     if (r.ok) v = (await r.json()) as LiveStatusInfo;
@@ -197,16 +197,16 @@ export function useLiveVoice(o: Opts): LiveVoice {
         return false;
       }
       case 'tool.started': {
-        const h = toolHint(ev.tool);
+        const h = toolHintT(ev.tool);
         setHint(h);
         const d = delegationId.current;
         // quiet context (not spoken): lets the voice say what is going on if the owner asks
-        if (d && h) send(thinkingEvent(d, `Hermes sedang ${h}.`, eid()));
+        if (d && h) send(thinkingEvent(d, ht('hermes.vo.l.hermes_is', { hint: h }), eid()));
         return false;
       }
       case 'approval.request':
-        setHint('menunggu persetujuan di chat');
-        commentary('Saya butuh persetujuan Anda. Silakan lihat layar chat.');
+        setHint(ht('hermes.vo.h.approval_chat'));
+        commentary(ht('hermes.vo.l.need_appr'));
         return false;
       case 'clarify.request':
         commentary(cleanForSpeech(ev.question));
@@ -220,8 +220,8 @@ export function useLiveVoice(o: Opts): LiveVoice {
         return true;
       }
       case 'run.failed':
-        commentary('Maaf, ada kesalahan saat mengerjakannya. Lihat detailnya di chat.');
-        flash(ev.error ? `Gagal: ${String(ev.error).slice(0, 140)}` : 'Tugas gagal.');
+        commentary(ht('hermes.vo.l.err_speak'));
+        flash(ev.error ? ht('hermes.vo.l.failed_x', { err: String(ev.error).slice(0, 140) }) : ht('hermes.vo.l.task_failed'));
         endRun(id);
         return true;
       case 'run.cancelled':
@@ -282,11 +282,11 @@ export function useLiveVoice(o: Opts): LiveVoice {
     const text = transcript.current.takeRequest();
     delegationId.current = id;
     if (!text) {
-      commentary('Maaf, saya tidak menangkap permintaannya. Bisa diulang?');
+      commentary(ht('hermes.vo.l.no_catch'));
       return;
     }
     if (!sessionId) {
-      commentary('Belum ada sesi chat yang aktif.');
+      commentary(ht('hermes.vo.l.no_session'));
       return;
     }
     // a new delegation replaces the previous run's spoken reply (its work continues in the chat)
@@ -298,7 +298,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
     let frame: string | null = null;
     if (cameraOn && (settings.frameMode === 'every' || wantsLook(text))) {
       frame = await grabFrame();
-      if (!frame) flash('Gambar kamera tidak bisa diambil untuk ucapan ini.');
+      if (!frame) flash(ht('hermes.vo.l.no_frame'));
     }
     if (statusRef.current === 'off' || delegationId.current !== id) return;
     posting.current = true;
@@ -312,8 +312,8 @@ export function useLiveVoice(o: Opts): LiveVoice {
       if (!res.ok || !d.runId) {
         runActive.current = false;
         refreshPhase();
-        commentary(res.status === 429 ? 'Hermes sedang penuh. Coba lagi sebentar.' : 'Maaf, permintaan itu gagal terkirim ke Hermes.');
-        flash(res.status === 401 || res.status === 403 ? 'Sesi login berakhir. Muat ulang halaman.' : d.error || 'Pesan suara gagal dikirim.');
+        commentary(res.status === 429 ? ht('hermes.vo.l.full') : ht('hermes.vo.l.send_fail'));
+        flash(res.status === 401 || res.status === 403 ? ht('hermes.vo.l.session_over') : d.error || ht('hermes.vo.l.msg_fail'));
         return;
       }
       if (delegationId.current !== id) return; // superseded while posting
@@ -322,7 +322,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
     } catch {
       runActive.current = false;
       refreshPhase();
-      commentary('Maaf, saya tidak bisa menghubungi Hermes sekarang.');
+      commentary(ht('hermes.vo.l.cant_reach'));
     } finally {
       posting.current = false;
     }
@@ -373,7 +373,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
         return;
       case 'error':
         // moderation / a rejected command: the session continues; show it, do not drop the call
-        flash(a.message ? `GPT-Live: ${a.message.slice(0, 140)}` : 'GPT-Live melaporkan kesalahan.');
+        flash(a.message ? ht('hermes.vo.l.gl_msg', { msg: a.message.slice(0, 140) }) : ht('hermes.vo.l.gl_err'));
         return;
       default:
     }
@@ -434,7 +434,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
   const start = useCallback(() => {
     if (statusRef.current !== 'off') return;
     if (!optsRef.current.sessionId) {
-      setProblem('Belum ada sesi chat yang aktif. Buka atau mulai sesi dulu.');
+      setProblem(ht('hermes.vo.l.open_first'));
       return;
     }
     setProblem('');
@@ -456,13 +456,13 @@ export function useLiveVoice(o: Opts): LiveVoice {
         cleanup('error');
       };
       try {
-        if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') return fail('Mode Live butuh koneksi aman (HTTPS) dan browser modern dengan WebRTC.');
+        if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') return fail(ht('hermes.vo.l.https'));
         let stream: MediaStream;
         try {
           stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }, video: false });
         } catch (e) {
           setMicOk(false);
-          return fail(MIC_ERR[e instanceof DOMException ? e.name : ''] ?? 'Mikrofon tidak bisa dibuka.');
+          return fail(MIC_ERR[e instanceof DOMException ? e.name : ''] ?? ht('hermes.vo.l.mic_open'));
         }
         if (statusRef.current === 'off') return stream.getTracks().forEach((t) => t.stop());
         streamRef.current = stream;
@@ -487,7 +487,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
         };
         pc.onconnectionstatechange = () => {
           if ((pc.connectionState === 'failed' || pc.connectionState === 'closed') && statusRef.current !== 'off') {
-            setProblem('Koneksi Mode Live terputus. Tekan "Mulai Live" untuk menyambung lagi.');
+            setProblem(ht('hermes.vo.l.dropped_start'));
             cleanup('error');
           }
         };
@@ -511,7 +511,7 @@ export function useLiveVoice(o: Opts): LiveVoice {
         dc.onmessage = (ev) => onMessage(ev.data);
         dc.onclose = () => {
           if (statusRef.current === 'live') {
-            setProblem('Koneksi Mode Live terputus.');
+            setProblem(ht('hermes.vo.l.dropped'));
             cleanup('error');
           }
         };
@@ -519,11 +519,11 @@ export function useLiveVoice(o: Opts): LiveVoice {
         await pc.setLocalDescription(await pc.createOffer());
         await waitIce(pc, 3000);
         const sdp = pc.localDescription?.sdp;
-        if (!sdp) return fail('Tidak dapat membuat sambungan WebRTC.');
+        if (!sdp) return fail(ht('hermes.vo.l.no_rtc'));
         if ((statusRef.current as LiveStatus) === 'off') return;
         const res = await fetch('/api/hermes/voice/live/session', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sdp }) });
         const d = (await res.json().catch(() => ({}))) as { sdp?: string; error?: string };
-        if (!res.ok || !d.sdp) return fail(liveErrorMessage(res.status, d.error));
+        if (!res.ok || !d.sdp) return fail(liveErrorT(res.status, d.error));
         if ((statusRef.current as LiveStatus) === 'off') return; // cancelled meanwhile (the offer was sent; the session ends with the peer)
         await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
 
@@ -541,12 +541,12 @@ export function useLiveVoice(o: Opts): LiveVoice {
         // a session that never reports session.started must not hold the mic forever
         setTimeout(() => {
           if (statusRef.current === 'connecting') {
-            setProblem('GPT-Live tidak merespons. Coba lagi atau pakai mode Bertahap.');
+            setProblem(ht('hermes.vo.l.no_resp'));
             cleanup('error');
           }
         }, 15000);
       } catch {
-        fail('Mode Live gagal dimulai. Coba lagi atau pakai mode Bertahap.');
+        fail(ht('hermes.vo.e.fail'));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

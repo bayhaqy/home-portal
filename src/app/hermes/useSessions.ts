@@ -4,13 +4,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SidebarSession } from '@/lib/hermes-run-types';
 import type { Session } from './lib';
+import { ht } from './i18n-helper';
 
 type RawSession = Session & { pinned?: boolean | number | null; archived?: boolean | number | null };
 
 export function toSidebar(s: RawSession): SidebarSession {
   return {
     id: s.id,
-    title: (s.title || s.preview || 'Sesi tanpa judul').toString(),
+    title: (s.title || s.preview || ht('hermes.ss.untitled')).toString(),
     model: s.model ?? null,
     source: s.source,
     lastActive: s.last_active ?? s.started_at ?? undefined,
@@ -23,7 +24,7 @@ export function toSidebar(s: RawSession): SidebarSession {
 async function call(url: string, method: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, headers: body === undefined ? undefined : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
   const d = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof d.error === 'string' ? d.error : `Gagal (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(typeof d.error === 'string' ? d.error : ht('hermes.ss.fail', { status: res.status }));
   return d;
 }
 
@@ -103,8 +104,8 @@ export function useSessions(onChanged?: (list: RawSession[]) => void) {
   );
   /** Returns the child session id. */
   const fork = useCallback(
-    async (id: string): Promise<string | null> => {
-      const d = await call(`/api/hermes/sessions/${encodeURIComponent(id)}/fork`, 'POST', {});
+    async (id: string, beforeMessageId?: number): Promise<string | null> => {
+      const d = await call(`/api/hermes/sessions/${encodeURIComponent(id)}/fork`, 'POST', beforeMessageId ? { beforeMessageId } : {});
       void load();
       const s = d.session as { id?: string } | undefined;
       return s?.id ?? null;

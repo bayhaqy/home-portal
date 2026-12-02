@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +20,8 @@ export async function GET(req: NextRequest) {
   const g = cameraGuard(req);
   if (g.res) return g.res;
   const cam = camera();
-  if (!cam.installed()) return NextResponse.json({ error: 'ffmpeg belum terpasang.' }, { status: 503 });
-  if (!cam.getSettings().audio) return NextResponse.json({ error: 'Rekam suara server belum diaktifkan di pengaturan.' }, { status: 409 });
+  if (!cam.installed()) return NextResponse.json({ error: reqT(req)('camera.err.ffmpeg') }, { status: 503 });
+  if (!cam.getSettings().audio) return NextResponse.json({ error: reqT(req)('camera.err.audio_off') }, { status: 409 });
 
   let ctl: ReadableStreamDefaultController<Uint8Array> | null = null;
   let listener: { detach(): void } | null = null;
@@ -67,7 +69,7 @@ export async function GET(req: NextRequest) {
       close();
     },
   });
-  if (done) return NextResponse.json({ error: 'Mikrofon tidak tersedia atau terlalu banyak pendengar.' }, { status: 429 });
+  if (done) return NextResponse.json({ error: reqT(req)('camera.err.mic_unavailable') }, { status: 429 });
   return new Response(stream, {
     status: 200,
     headers: {

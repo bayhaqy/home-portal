@@ -4,6 +4,8 @@ import { EmptyState, IconLightbulb, IconMic, IconX } from '@/components/ui';
 // Hermes Workspace "Ideas": quick capture (typed or dictated), auto-categorised by Hermes, grouped view.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtRel, ws, type Idea } from './workspace-api';
+import { ht } from './i18n-helper';
+
 
 interface SpeechRec {
   lang: string;
@@ -45,7 +47,7 @@ export function IdeaCapture({ onSaved, autoFocus, compact }: { onSaved?: (i: Ide
       setTimeout(() => setOk(false), 1800);
       onSaved?.(r.idea);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal menyimpan');
+      setErr(e instanceof Error ? e.message : ht('hermes.id.save_fail'));
     } finally {
       setBusy(false);
     }
@@ -60,7 +62,7 @@ export function IdeaCapture({ onSaved, autoFocus, compact }: { onSaved?: (i: Ide
     const C = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!C) return;
     const r = new C();
-    r.lang = 'id-ID';
+    r.lang = ht('hermes.loc');
     r.interimResults = false;
     r.onresult = (e) => {
       const said = Array.from(e.results)
@@ -89,14 +91,14 @@ export function IdeaCapture({ onSaved, autoFocus, compact }: { onSaved?: (i: Ide
     >
       <div className="flex items-end gap-2">
         <label className="sr-only" htmlFor={compact ? 'idea-capture-strip' : 'idea-capture'}>
-          Ide baru
+          {ht('hermes.id.new')}
         </label>
         <textarea
           id={compact ? 'idea-capture-strip' : 'idea-capture'}
           className="input !min-h-11 resize-none py-2.5"
           rows={compact ? 1 : 2}
           autoFocus={autoFocus}
-          placeholder={listening ? 'Mendengarkan…' : 'Tangkap ide sebelum hilang…'}
+          placeholder={listening ? ht('hermes.id.listening') : ht('hermes.id.capture_ph')}
           value={text}
           maxLength={500}
           onChange={(e) => setText(e.target.value)}
@@ -108,12 +110,12 @@ export function IdeaCapture({ onSaved, autoFocus, compact }: { onSaved?: (i: Ide
           }}
         />
         {canSpeak && (
-          <button type="button" className={`btn-outline min-h-11 min-w-11 shrink-0 justify-center ${listening ? '!border-brand-600 !bg-brand-50 !text-brand-700' : ''}`} onClick={toggleMic} aria-pressed={listening} aria-label={listening ? 'Berhenti merekam suara' : 'Dikte ide dengan suara'} title="Dikte (bahasa Indonesia)">
+          <button type="button" className={`btn-outline min-h-11 min-w-11 shrink-0 justify-center ${listening ? '!border-brand-600 !bg-brand-50 !text-brand-700' : ''}`} onClick={toggleMic} aria-pressed={listening} aria-label={listening ? ht('hermes.id.stop_rec') : ht('hermes.id.dictate')} title={ht('hermes.id.dictate_tip')}>
             <IconMic size={18} className={listening ? 'animate-pulse' : ''} />
           </button>
         )}
         <button type="submit" className="btn-dark min-h-11 shrink-0" disabled={!text.trim() || busy}>
-          {ok ? 'Tersimpan' : 'Simpan'}
+          {ok ? ht('hermes.id.saved') : ht('hermes.id.save')}
         </button>
       </div>
       {err && <p className="mt-1 text-xs text-brand-700" role="alert">{err}</p>}
@@ -145,7 +147,7 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
       setCats(r.categories);
       setErr('');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal memuat');
+      setErr(e instanceof Error ? e.message : ht('hermes.id.load_fail'));
     }
   }, [dq]);
   useEffect(() => {
@@ -180,7 +182,7 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
       void load();
       onPromoted?.();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal');
+      setErr(e instanceof Error ? e.message : ht('hermes.id.fail'));
     }
   };
   const del = async (i: Idea) => {
@@ -188,7 +190,7 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
       await ws(`/ideas/${i.id}`, { method: 'DELETE' });
       setIdeas((c) => (c ? c.filter((x) => x.id !== i.id) : c));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal');
+      setErr(e instanceof Error ? e.message : ht('hermes.id.fail'));
     }
   };
   const recat = async (i: Idea, category: string) => {
@@ -197,7 +199,7 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
       const r = await ws<{ idea: Idea }>(`/ideas/${i.id}`, { method: 'PATCH', body: { category } });
       setIdeas((c) => (c ? c.map((x) => (x.id === i.id ? r.idea : x)) : c));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Gagal');
+      setErr(e instanceof Error ? e.message : ht('hermes.id.fail'));
     }
   };
 
@@ -206,9 +208,9 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
       <div className="space-y-2 border-b border-line p-3">
         <IdeaCapture onSaved={(i) => setIdeas((c) => [i, ...(c ?? [])])} />
         <div className="flex gap-2">
-          <input className="input !min-h-10" type="search" placeholder="Cari ide…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari ide" />
-          <select className="input !min-h-10 !w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter kategori">
-            <option value="">Semua</option>
+          <input className="input !min-h-10" type="search" placeholder={ht('hermes.id.search_ph')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={ht('hermes.id.search_ph')} />
+          <select className="input !min-h-10 !w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label={ht('hermes.id.cat_filter')}>
+            <option value="">{ht('hermes.id.all')}</option>
             {cats.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -221,8 +223,8 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
         {ideas === null ? (
           <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="ui-skel h-14" />)}</div>
         ) : groups.length === 0 ? (
-          <EmptyState icon={<IconLightbulb size={18} />} title={dq || cat ? 'Tidak ada ide yang cocok' : 'Belum ada ide'}>
-            Ide baru dikelompokkan otomatis oleh Hermes ke kategori yang pas.
+          <EmptyState icon={<IconLightbulb size={18} />} title={dq || cat ? ht('hermes.id.none_match') : ht('hermes.id.none')}>
+            {ht('hermes.id.hint')}
           </EmptyState>
         ) : (
           groups.map(([name, list]) => (
@@ -238,27 +240,27 @@ export default function IdeasPanel({ refreshKey, onPromoted }: { refreshKey?: nu
                     <p className="break-words whitespace-pre-wrap text-fg">{i.text}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
                       {editing === i.id ? (
-                        <select autoFocus className="input !min-h-8 !w-auto !py-0 !text-xs" defaultValue={i.category} onChange={(e) => void recat(i, e.target.value)} onBlur={() => setEditing(null)} aria-label="Ubah kategori">
+                        <select autoFocus className="input !min-h-8 !w-auto !py-0 !text-xs" defaultValue={i.category} onChange={(e) => void recat(i, e.target.value)} onBlur={() => setEditing(null)} aria-label={ht('hermes.id.change_cat')}>
                           {cats.map((c) => (
                             <option key={c}>{c}</option>
                           ))}
                         </select>
                       ) : (
-                        <button type="button" className="rounded-full bg-hover px-2 py-0.5 font-medium hover:bg-press" onClick={() => setEditing(i.id)} title="Ubah kategori">
+                        <button type="button" className="rounded-full bg-hover px-2 py-0.5 font-medium hover:bg-press" onClick={() => setEditing(i.id)} title={ht('hermes.id.change_cat')}>
                           {i.cat_state === 'pending' ? 'menentukan…' : i.category}
                         </button>
                       )}
                       <span>{fmtRel(i.created_at)}</span>
-                      {i.source === 'hermes' && <span>· dari Hermes</span>}
+                      {i.source === 'hermes' && <span>{ht('hermes.id.from_hermes')}</span>}
                       <span className="ml-auto flex gap-1">
                         {i.promoted_goal_id ? (
-                          <span className="badge-green">Sudah jadi Goal</span>
+                          <span className="badge-green">{ht('hermes.id.is_goal')}</span>
                         ) : (
                           <button type="button" className="btn-outline btn-sm min-h-9" onClick={() => void promote(i)}>
-                            Jadikan Goal
+                            {ht('hermes.id.make_goal')}
                           </button>
                         )}
-                        <button type="button" className="btn-ghost btn-sm min-h-9 text-brand-700" onClick={() => void del(i)} aria-label="Hapus ide">
+                        <button type="button" className="btn-ghost btn-sm min-h-9 text-brand-700" onClick={() => void del(i)} aria-label={ht('hermes.id.del')}>
                           <IconX size={14} />
                         </button>
                       </span>

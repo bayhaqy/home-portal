@@ -6,7 +6,7 @@
 //   * an OPT-IN Hermes skill ("portal-workspace", installed through the Webapp's own
 //     /api/skills route) tells any Hermes agent that the snapshot exists, how to read it, and that
 //     changes must go through the portal chat markers (the snapshot is never edited by the agent).
-// Why not Hermes' native /goal or kanban: see docs/HERMES-PARITY.md (different data models).
+// Why not Hermes' native /goal or kanban: different data models.
 const fs = require('fs');
 const path = require('path');
 

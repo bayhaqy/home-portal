@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, toast } from '@/components/ui';
 import { ws } from './workspace-api';
+import { ht } from './i18n-helper';
 
 interface ShareStatus {
   file: string;
@@ -33,10 +34,10 @@ export default function ShareSection() {
     setBusy(true);
     try {
       await ws('/share/skill', { method: 'POST', body: {} });
-      toast.ok('Skill terpasang', 'Agen Hermes di webapp kini bisa membaca Goals dan Ide Anda.');
+      toast.ok(ht('hermes.shs.ok'), ht('hermes.shs.ok_sub'));
       await load();
     } catch (e) {
-      toast.error('Gagal memasang skill', e instanceof Error ? e.message : undefined);
+      toast.error(ht('hermes.shs.fail'), e instanceof Error ? e.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -45,17 +46,17 @@ export default function ShareSection() {
   return (
     <section className="border-b border-line py-4" aria-labelledby="share-h">
       <h3 id="share-h" className="text-sm font-semibold text-fg">
-        Bagikan ke agen Hermes
+        {ht('hermes.shs.title')}
       </h3>
       <p className="mt-1 text-xs text-fg-muted">
-        Goals dan Ide disimpan di portal. Agar agen Hermes di webapp (webapp.example.com) juga melihatnya, portal menulis salinan hanya-baca dan Anda bisa memasang satu skill kecil yang memberi tahu agen cara membacanya. Hermes tidak diubah selain skill itu.
+        {ht('hermes.shs.desc')}
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Badge tone={st?.exists ? 'ok' : 'neutral'}>{st?.exists ? 'Salinan siap' : 'Salinan belum dibuat'}</Badge>
-        <Badge tone={st?.skillInstalled ? 'ok' : st?.skillInstalled === false ? 'neutral' : 'warn'}>{st?.skillInstalled ? 'Skill terpasang' : st?.skillInstalled === false ? 'Skill belum dipasang' : 'Hermes tak terjangkau'}</Badge>
+        <Badge tone={st?.exists ? 'ok' : 'neutral'}>{st?.exists ? ht('hermes.shs.copy_ok') : ht('hermes.shs.copy_no')}</Badge>
+        <Badge tone={st?.skillInstalled ? 'ok' : st?.skillInstalled === false ? 'neutral' : 'warn'}>{st?.skillInstalled ? ht('hermes.shs.sk_ok') : st?.skillInstalled === false ? ht('hermes.shs.sk_no') : ht('hermes.shs.unreach')}</Badge>
         {st && st.skillInstalled === false && (
           <Button size="sm" variant="secondary" loading={busy} onClick={() => void install()}>
-            Pasang skill
+            {ht('hermes.shs.install')}
           </Button>
         )}
       </div>

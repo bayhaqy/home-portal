@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { camera, cameraAudit, cameraGuard } from '@/lib/camera';
 
+import { reqT } from '@/lib/i18n/core';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -17,14 +19,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const g = cameraGuard(req, { mutating: true });
   if (g.res) return g.res;
   const id = Number((await ctx.params).id);
-  if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'Permintaan tidak valid' }, { status: 400 });
+  if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: reqT(req)('camera.err.bad_request') }, { status: 400 });
   const fromServer = req.nextUrl.searchParams.get('from') === 'server';
   let jpeg: Buffer | undefined;
   if (!fromServer) {
     const len = Number(req.headers.get('content-length'));
-    if (Number.isFinite(len) && len > MAX_BYTES) return NextResponse.json({ error: 'Gambar terlalu besar.' }, { status: 413 });
+    if (Number.isFinite(len) && len > MAX_BYTES) return NextResponse.json({ error: reqT(req)('camera.err.image_big') }, { status: 413 });
     jpeg = Buffer.from(await req.arrayBuffer());
-    if (jpeg.length > MAX_BYTES) return NextResponse.json({ error: 'Gambar terlalu besar.' }, { status: 413 });
+    if (jpeg.length > MAX_BYTES) return NextResponse.json({ error: reqT(req)('camera.err.image_big') }, { status: 413 });
   }
   const r = await camera().faces.addSample(id, fromServer ? { from: 'server' } : { jpeg });
   if (r.ok) cameraAudit(req, g.user, 'camera.face.sample.add', `person=${id} samples=${r.person?.samples ?? '?'}`, 'warning');

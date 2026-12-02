@@ -2,6 +2,7 @@
 
 import { IconAlert, IconBell, IconCheckCircle, IconX, cn } from '@/components/ui';
 import { dismissToast, openSessionEvent, useHermesToasts } from './useHermesFeed';
+import { ht } from './i18n-helper';
 
 const ICON: Record<string, React.ReactNode> = {
   done: <IconCheckCircle size={18} className="text-emerald-600" />,
@@ -32,7 +33,7 @@ export default function HermesToasts() {
               <span className="block truncate text-xs text-fg-muted">{t.body}</span>
             </span>
           </button>
-          <button type="button" className="ui-press flex w-11 shrink-0 items-center justify-center rounded-r-xl text-fg-subtle hover:bg-hover hover:text-fg" aria-label="Tutup notifikasi" onClick={() => dismissToast(t.id)}>
+          <button type="button" className="ui-press flex w-11 shrink-0 items-center justify-center rounded-r-xl text-fg-subtle hover:bg-hover hover:text-fg" aria-label={ht('hermes.ht.close')} onClick={() => dismissToast(t.id)}>
             <IconX size={15} />
           </button>
         </div>

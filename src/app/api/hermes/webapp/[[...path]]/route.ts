@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reqT } from '@/lib/i18n/core';
 import { hermesAudit, hermesGuard } from '@/lib/hermes';
 import { isWebappError, webappClient, webappMediaIndex } from '@/lib/hermes-webapp';
 
@@ -16,11 +17,12 @@ type Ctx = { params: Promise<{ path?: string[] }> };
  * Internal routes: `_status` (availability), `_media-index` (cross-session gallery refs).
  */
 async function run(req: NextRequest, ctx: Ctx, mutating: boolean) {
+  const tr = reqT(req);
   const g = hermesGuard(req, { mutating });
   if (g.res) return g.res;
   const { path } = await ctx.params;
   const segments = path ?? [];
-  if (segments.length < 1 || segments.length > 5) return NextResponse.json({ error: 'Tidak ditemukan' }, { status: 404 });
+  if (segments.length < 1 || segments.length > 5) return NextResponse.json({ error: tr('hermes.api.not_found') }, { status: 404 });
   const noStore = { 'cache-control': 'no-store' };
   try {
     if (segments[0] === '_status' && req.method === 'GET') {
@@ -41,8 +43,8 @@ async function run(req: NextRequest, ctx: Ctx, mutating: boolean) {
     return NextResponse.json(out.body, { status: out.status, headers: noStore });
   } catch (e) {
     console.error('[hermes.webapp]', e instanceof Error ? e.message : 'error');
-    if (isWebappError(e)) return NextResponse.json({ error: e.status >= 500 ? 'Terjadi kesalahan pada server' : e.message }, { status: e.status });
-    return NextResponse.json({ error: 'Terjadi kesalahan pada server' }, { status: 500 });
+    if (isWebappError(e)) return NextResponse.json({ error: e.status >= 500 ? tr('hermes.api.server_error') : e.message }, { status: e.status });
+    return NextResponse.json({ error: tr('hermes.api.server_error') }, { status: 500 });
   }
 }
 

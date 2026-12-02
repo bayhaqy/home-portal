@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { fmtDuration, fmtTokens, shortModel } from './lib';
 import { statusLabel, statusTone } from './run-describe';
 import type { RunView } from './run-state';
+import { ht } from './i18n-helper';
 
 const TONE_BADGE = { busy: 'badge-amber', warn: 'badge-amber', ok: 'badge-green', bad: 'badge-red', idle: 'badge-gray' } as const;
 
@@ -40,12 +41,12 @@ export default function InfoPanel({
   return (
     <div className="h-full overflow-y-auto p-3 text-sm">
       <dl>
-        <Row k="ID sesi">
+        <Row k={ht('hermes.in.sid')}>
           {sessionId ? (
             <button
               type="button"
               className="font-mono text-[11px] underline-offset-2 hover:underline"
-              title="Salin ID sesi"
+              title={ht('hermes.in.copy_sid')}
               onClick={() => {
                 void navigator.clipboard?.writeText(sessionId).then(() => {
                   setCopied(true);
@@ -53,22 +54,22 @@ export default function InfoPanel({
                 });
               }}
             >
-              {copied ? 'Tersalin' : sessionId}
+              {copied ? ht('hermes.in.copied') : sessionId}
             </button>
           ) : (
-            <span className="text-fg-subtle">belum dibuat</span>
+            <span className="text-fg-subtle">{ht('hermes.in.not_yet')}</span>
           )}
         </Row>
         <Row k="Model">{model ? shortModel(model) : '—'}</Row>
-        <Row k="Usaha berpikir">{effortLabel}</Row>
-        <Row k="Token sesi">{sIn || sOut ? `${fmtTokens(sIn)} masuk · ${fmtTokens(sOut)} keluar` : '—'}</Row>
-        <Row k="Token tugas (halaman ini)">{input || output ? `${fmtTokens(input)} masuk · ${fmtTokens(output)} keluar` : '—'}</Row>
-        <Row k="Perkiraan biaya">{cost ? `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}` : '—'}</Row>
+        <Row k={ht('hermes.in.effort')}>{effortLabel}</Row>
+        <Row k={ht('hermes.in.sess_tok')}>{sIn || sOut ? ht('hermes.in.in_out', { a: fmtTokens(sIn), b: fmtTokens(sOut) }) : '—'}</Row>
+        <Row k={ht('hermes.in.task_tok')}>{input || output ? ht('hermes.in.in_out', { a: fmtTokens(input), b: fmtTokens(output) }) : '—'}</Row>
+        <Row k={ht('hermes.in.cost')}>{cost ? `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}` : '—'}</Row>
       </dl>
 
-      <h3 className="mt-5 text-xs font-semibold tracking-wide text-fg-muted uppercase">Tugas</h3>
+      <h3 className="mt-5 text-xs font-semibold tracking-wide text-fg-muted uppercase">{ht('hermes.in.tasks')}</h3>
       {views.length === 0 ? (
-        <p className="mt-2 rounded-lg bg-sunken p-3 text-xs text-fg-muted">Belum ada tugas aktif di sesi ini.</p>
+        <p className="mt-2 rounded-lg bg-sunken p-3 text-xs text-fg-muted">{ht('hermes.in.no_tasks')}</p>
       ) : (
         <ul className="mt-2 space-y-1.5">
           {[...views].reverse().map((v) => (
@@ -77,7 +78,7 @@ export default function InfoPanel({
                 <span className={TONE_BADGE[statusTone(v.status)]}>{statusLabel(v.status) || v.status}</span>
                 <span className="ml-auto tnum text-fg-subtle">{v.endedAt ? fmtDuration(v.endedAt - v.startedAt) : ''}</span>
               </div>
-              <div className="mt-1 line-clamp-2 break-words text-fg-muted">{v.userDisplay || '(tanpa teks)'}</div>
+              <div className="mt-1 line-clamp-2 break-words text-fg-muted">{v.userDisplay || ht('hermes.in.no_text')}</div>
               <div className="mt-0.5 font-mono text-[10px] text-fg-subtle">{v.runId}</div>
             </li>
           ))}
@@ -86,7 +87,7 @@ export default function InfoPanel({
 
       {sessionId && onExport && (
         <>
-          <h3 className="mt-5 text-xs font-semibold tracking-wide text-fg-muted uppercase">Ekspor</h3>
+          <h3 className="mt-5 text-xs font-semibold tracking-wide text-fg-muted uppercase">{ht('hermes.in.export')}</h3>
           <div className="mt-2 flex gap-2">
             <button type="button" className="btn-outline btn-sm min-h-10" onClick={() => onExport('md')}>
               Markdown
