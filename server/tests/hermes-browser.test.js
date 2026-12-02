@@ -264,3 +264,20 @@ test('server validators: target id and audit host', () => {
   assert.equal(u.auditHost('https://user:pw@example.com:8080/secret?token=1'), 'example.com:8080');
   assert.equal(u.auditHost('nope'), '-');
 });
+
+test('blank-tab sweeper: closes stale blank tabs, keeps real pages and the last tab', () => {
+  const { pickBlankTabsToClose } = require('../hermes-browser')._test;
+  const seen = new Map();
+  const tabs = [
+    { id: 'A', url: 'https://example.com/' },
+    { id: 'B', url: 'chrome://newtab/' },
+    { id: 'C', url: 'about:blank' },
+  ];
+  assert.deepEqual(pickBlankTabsToClose(tabs, seen), []); // first sweep: nothing yet (might be about to navigate)
+  assert.deepEqual(pickBlankTabsToClose(tabs, seen).sort(), ['B', 'C']); // second sweep: both are stale
+  const onlyBlank = [{ id: 'X', url: 'chrome://newtab/' }, { id: 'Y', url: 'chrome://newtab/' }, { id: 'Z', url: 'chrome://newtab/' }];
+  const s2 = new Map();
+  pickBlankTabsToClose(onlyBlank, s2);
+  assert.equal(pickBlankTabsToClose(onlyBlank, s2).length, 2); // one blank tab is always kept
+  assert.deepEqual(pickBlankTabsToClose([{ id: 'X', url: 'chrome://newtab/' }], new Map(), 1), []);
+});

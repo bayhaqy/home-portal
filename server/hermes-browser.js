@@ -310,6 +310,40 @@ setInterval(() => {
 }, 30 * 1000).unref();
 
 // ---------------------------------------------------------------------------
+// Blank-tab sweeper: agents and "connect to Chrome" sessions leave empty New Tab pages behind. Every 2 minutes
+// close blank tabs that have stayed blank for 2+ sweeps (so a tab an agent just opened and is about to navigate
+// is never touched), but never while a person holds the control lease and never the last remaining tab.
+// ---------------------------------------------------------------------------
+const BLANK_URL = /^(?:chrome:\/\/newtab\/?|chrome:\/\/new-tab-page\/?|edge:\/\/newtab\/?|about:blank)$/i;
+const blankSeen = new Map(); // tab id -> consecutive sweeps seen blank
+
+/** Pure: which tab ids to close given the current tab list and the previous blankSeen counters (mutates seen). */
+function pickBlankTabsToClose(tabs, seen, minSweeps = 2) {
+  const blanks = tabs.filter((t) => BLANK_URL.test(t.url));
+  const alive = new Set(blanks.map((t) => t.id));
+  for (const id of [...seen.keys()]) if (!alive.has(id)) seen.delete(id);
+  for (const t of blanks) seen.set(t.id, (seen.get(t.id) || 0) + 1);
+  const stale = blanks.filter((t) => (seen.get(t.id) || 0) >= minSweeps);
+  const keepOne = blanks.length === tabs.length; // only blank tabs left: keep one so the window stays open
+  const victims = keepOne ? stale.slice(0, Math.max(0, tabs.length - 1)) : stale;
+  return victims.map((t) => t.id);
+}
+
+async function sweepBlankTabs() {
+  if (lease) return;
+  const d = await discover();
+  if (!d) return;
+  const tabs = await listTabs(d.port);
+  if (!tabs) return;
+  for (const id of pickBlankTabsToClose(tabs, blankSeen)) {
+    if (lease) return;
+    await httpRequest(d.port, `/json/close/${id}`, 'GET', 2000);
+    blankSeen.delete(id);
+  }
+}
+setInterval(() => { sweepBlankTabs().catch(() => {}); }, 2 * 60 * 1000).unref();
+
+// ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
 class Client {
@@ -949,4 +983,4 @@ function handleUpgrade(req, socket, head, ctx) {
   });
 }
 
-module.exports = { handleUpgrade, _test: { pollDelay, discover, listTabs, candidateDirs, httpRequest } };
+module.exports = { handleUpgrade, _test: { pollDelay, discover, listTabs, candidateDirs, httpRequest, pickBlankTabsToClose } };
