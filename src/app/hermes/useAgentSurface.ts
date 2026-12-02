@@ -39,8 +39,8 @@ export function useAgentSurface(opts: { steerActive: (text: string) => void; run
       // Hermes has no browser-pause switch on Windows; tell the agent (steer) while a run is active.
       steerRef.current(
         s.controlling
-          ? '[Portal] Pengguna sedang mengambil alih browser secara manual. Jangan gunakan tool browser sampai pengguna mengembalikan kontrol; tunggu atau lanjutkan pekerjaan lain.'
-          : '[Portal] Pengguna sudah mengembalikan kontrol browser kepada Anda. Periksa kembali keadaan halaman sebelum melanjutkan.',
+          ? '[Portal] Pemberitahuan otomatis, bukan pertanyaan: JANGAN dibalas dan JANGAN berhenti. Pengguna sedang memegang browser. Lanjutkan tugas semula; kerjakan dulu langkah yang tidak memakai tool browser, dan pakai browser lagi hanya setelah ada pemberitahuan kontrol dikembalikan.'
+          : '[Portal] Pemberitahuan otomatis, jangan dibalas: kontrol browser sudah kembali ke Anda. Periksa keadaan halaman, lalu lanjutkan tugas semula tanpa bertanya.',
       );
     }
   }, []);
@@ -51,8 +51,8 @@ export function useAgentSurface(opts: { steerActive: (text: string) => void; run
       screenCtlRef.current = s.controlling;
       steerRef.current(
         s.controlling
-          ? '[Portal] Pengguna sedang mengendalikan layar PC (mouse/keyboard) secara manual. Jangan gunakan tool computer use/desktop sampai pengguna mengembalikan kontrol.'
-          : '[Portal] Pengguna sudah mengembalikan kontrol layar PC. Ambil screenshot baru sebelum melanjutkan.',
+          ? '[Portal] Pemberitahuan otomatis, bukan pertanyaan: JANGAN dibalas dan JANGAN berhenti. Pengguna sedang memegang layar PC. Lanjutkan tugas semula dengan langkah lain; jangan pakai tool computer use/desktop sampai kontrol dikembalikan.'
+          : '[Portal] Pemberitahuan otomatis, jangan dibalas: kontrol layar PC sudah kembali ke Anda. Ambil screenshot baru, lalu lanjutkan tugas semula tanpa bertanya.',
       );
     }
   }, []);
