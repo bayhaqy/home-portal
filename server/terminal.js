@@ -36,9 +36,12 @@ const { WebSocketServer, WebSocket } = require('ws');
 const common = require('./common');
 const broker = require('./elevated-broker');
 
-const RESUME_MS = 5 * 60 * 1000;
+// A tab whose web page is gone (closed, offline) is killed after this grace; the grace only exists so a
+// page reload or short network blip can resume the same shell. Env override is for the test harness.
+const RESUME_MS = Number(process.env.TERMINAL_RESUME_MS) || 30 * 1000;
 const RING_MAX = 200 * 1024;
-const MAX_PER_USER = 8;
+const MAX_PER_USER = 0; // 0 = no tab limit (reported to the client as maxTabs: 0)
+const HARD_CAP_PER_USER = 200; // silent runaway guard, not a product limit
 const MAX_MSG = 64 * 1024;
 const RECHECK_MS = Number(process.env.TERMINAL_RECHECK_MS) || 60 * 1000; // env: test harness only
 const CMD_RATE_MAX = 30; // terminal.command audits per minute per session
@@ -470,8 +473,9 @@ async function onConnection(ws, ctx) {
 
   let live = pendingSpawns.get(user.id) || 0; // spawns still awaiting the broker count too
   for (const s of sessions.values()) if (s.userId === user.id && !s.ended) live += 1;
-  if (live >= MAX_PER_USER) {
-    return fail(ws, 'limit', `Maksimal ${MAX_PER_USER} tab terminal aktif`, 4005);
+  const cap = MAX_PER_USER > 0 ? MAX_PER_USER : HARD_CAP_PER_USER;
+  if (live >= cap) {
+    return fail(ws, 'limit', `Maksimal ${cap} tab terminal aktif`, 4005);
   }
 
   pendingSpawns.set(user.id, (pendingSpawns.get(user.id) || 0) + 1);

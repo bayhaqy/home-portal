@@ -142,7 +142,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
       { id: 'cmd', label: 'Command Prompt' },
     ],
     elevated: { allowed: canElevate, available: false, reason: 'unknown' },
-    maxTabs: 8,
+    maxTabs: 0, // 0 = unlimited
   });
   const capsAtRef = useRef(0);
   const [fontSize, setFontSize] = useState(14);
@@ -230,7 +230,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
     // eslint-disable-next-line react-hooks/preserve-manual-memoization -- intentional: React Compiler rule; fixing would alter runtime behaviour
     (shell: ShellId, elevated: boolean) => {
       const current = tabsRef.current;
-      if (current.length >= caps.maxTabs) {
+      if (caps.maxTabs > 0 && current.length >= caps.maxTabs) {
         flash(t('terminal.max_tabs', { n: caps.maxTabs }));
         return;
       }
@@ -486,7 +486,7 @@ export default function TerminalClient({ canElevate }: { canElevate: boolean }) 
   const active = tabs.find((t) => t.key === activeKey) ?? null;
   const elevatedUsable = caps.elevated.allowed && caps.elevated.available;
   const elevatedHint = !caps.elevated.allowed ? t('terminal.admin_only') : t('terminal.broker_hint');
-  const atLimit = tabs.length >= caps.maxTabs;
+  const atLimit = caps.maxTabs > 0 && tabs.length >= caps.maxTabs;
 
   /* ---- extra keys ---- */
   const sendExtra = (key: ExtraKey) => {

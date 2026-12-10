@@ -49,7 +49,7 @@ function readYamlApiServer(text) {
 /** Fresh read each call (cheap: two small files) so a rotated key is picked up without a restart. */
 function readConf() {
   if (process.env.HERMES_BASE_URL) {
-    return { baseUrl: process.env.HERMES_BASE_URL.replace(/\/+$/, ''), key: process.env.HERMES_API_KEY || 'test-key-test-key-test' };
+    return { baseUrl: process.env.HERMES_BASE_URL.replace(/\/+$/, ''), key: process.env.HERMES_API_KEY || '' };
   }
   const home = hermesHome();
   let yaml = {};

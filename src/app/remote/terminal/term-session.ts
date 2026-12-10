@@ -454,7 +454,7 @@ export function probeCaps(timeoutMs = 4000): Promise<Caps | null> {
               available: m.elevated.available === true,
               reason: typeof m.elevated.reason === 'string' ? m.elevated.reason : null,
             },
-            maxTabs: typeof m.maxTabs === 'number' ? m.maxTabs : 8,
+            maxTabs: typeof m.maxTabs === 'number' ? m.maxTabs : 0,
           });
           return;
         }

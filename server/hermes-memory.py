@@ -75,7 +75,10 @@ def main():
     except Exception:
         fail('import_failed')
     try:
-        store = MemoryStore(db_path=os.path.join(home, 'memory_store.db'))
+        # Same DB the gateway uses: plugins.hermes-memory-store.db_path (under AGENT_HOME when set).
+        agent_db = os.path.join(os.environ['AGENT_HOME'], 'memory', 'holographic', 'memory_store.db') if os.environ.get('AGENT_HOME') else None
+        db_path = os.environ.get('HERMES_MEMORY_DB') or (agent_db if agent_db and os.path.isfile(agent_db) else os.path.join(home, 'memory_store.db'))
+        store = MemoryStore(db_path=db_path)
     except Exception:
         fail('open_failed')
     try:

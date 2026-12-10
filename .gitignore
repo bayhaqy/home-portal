@@ -34,3 +34,13 @@ server/desktop-helper/bin/
 Thumbs.db
 .vscode/
 .idea/
+
+# editor backups, screenshots, keys and one-off scratch
+*.bak
+*.bak-*
+.bak-design/
+.shots/
+*.pem
+*.key
+tok.tmp
+/patch*.py

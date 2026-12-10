@@ -29,6 +29,28 @@ function str(v: unknown, max = 200): string {
   return typeof v === 'string' ? v.slice(0, max) : '';
 }
 
+const CLAUDE_RE = /^claude-(fable|mythos|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?=$|[-[])/;
+
+/**
+ * Claude providers list every historical version; the picker only needs the newest of each family
+ * (e.g. Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2). Other providers and non-matching ids pass through.
+ */
+function latestClaudeOnly(ids: string[]): string[] {
+  const best = new Map<string, number>();
+  const score = (id: string): [string, number] | null => {
+    const m = CLAUDE_RE.exec(id);
+    return m ? [m[1], Number(m[2]) * 100 + Number(m[3] ?? 0)] : null;
+  };
+  for (const id of ids) {
+    const s = score(id);
+    if (s && s[1] > (best.get(s[0]) ?? -1)) best.set(s[0], s[1]);
+  }
+  return ids.filter((id) => {
+    const s = score(id);
+    return !s || best.get(s[0]) === s[1];
+  });
+}
+
 async function load(): Promise<ModelsOut | null> {
   // /api/model/options = the dashboard/TUI picker inventory (providers the
   // owner has configured + their model catalogs). Credentials are never part
@@ -43,10 +65,11 @@ async function load(): Promise<ModelsOut | null> {
     const slug = str(p.slug, 80);
     if (!slug || p.authenticated !== true) continue;
     const unavailable = new Set(Array.isArray(p.unavailable_models) ? (p.unavailable_models as unknown[]).map((m) => String(m)) : []);
-    const all = (Array.isArray(p.models) ? (p.models as unknown[]) : [])
+    let all = (Array.isArray(p.models) ? (p.models as unknown[]) : [])
       .map((m) => (typeof m === 'string' ? m : m && typeof m === 'object' ? str((m as { id?: unknown }).id) : ''))
       .filter((m) => m && ID_RE.test(m))
       .slice(0, 500);
+    if (slug === 'anthropic' || slug.startsWith('claude-')) all = latestClaudeOnly(all);
     const models = all.filter((m) => !unavailable.has(m));
     const unavail = all.filter((m) => unavailable.has(m));
     if (!models.length && !unavail.length) continue;
