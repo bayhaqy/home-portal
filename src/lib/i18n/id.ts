@@ -6,6 +6,7 @@ import { id as powerId } from './ns/power';
 import { id as devicesId } from './ns/devices';
 
 import { id as hermesId } from './ns/hermes';
+import { id as aboutId } from './ns/about';
 export const id: Record<keyof typeof en, string> = {
   'lang.label': 'Bahasa',
   'common.back': 'Kembali',
@@ -472,4 +473,5 @@ export const id: Record<keyof typeof en, string> = {
   ...powerId,
   ...devicesId,
   ...hermesId,
+  ...aboutId,
 };

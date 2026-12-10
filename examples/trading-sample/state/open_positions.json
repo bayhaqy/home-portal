@@ -1,0 +1,18 @@
+{
+  "updated_wib": "2026-01-05 09:15:00 WIB",
+  "positions": {
+    "BTC_USDT": {
+      "qty": 0.05,
+      "avg_entry": 95000,
+      "stop_loss": 93000,
+      "take_profit_1": 99000,
+      "take_profit_2": 101000,
+      "opened_wib": "2026-01-05 08:40:00 WIB",
+      "tp_placed": true
+    }
+  },
+  "orders": {},
+  "trades_by_day": {
+    "2026-01-05": 1
+  }
+}

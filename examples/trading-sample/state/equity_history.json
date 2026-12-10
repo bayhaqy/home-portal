@@ -1,0 +1,27 @@
+[
+  {
+    "at_wib": "2026-01-01 08:00:00 WIB",
+    "equity_usdt": 12000,
+    "usd_idr": 16000
+  },
+  {
+    "at_wib": "2026-01-02 08:00:00 WIB",
+    "equity_usdt": 12060,
+    "usd_idr": 16010
+  },
+  {
+    "at_wib": "2026-01-03 08:00:00 WIB",
+    "equity_usdt": 12120,
+    "usd_idr": 15990
+  },
+  {
+    "at_wib": "2026-01-04 08:00:00 WIB",
+    "equity_usdt": 12072,
+    "usd_idr": 16020
+  },
+  {
+    "at_wib": "2026-01-05 08:00:00 WIB",
+    "equity_usdt": 12500.5,
+    "usd_idr": 16000
+  }
+]

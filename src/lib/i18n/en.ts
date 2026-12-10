@@ -4,6 +4,7 @@ import { en as tradingEn } from './ns/trading';
 import { en as powerEn } from './ns/power';
 import { en as devicesEn } from './ns/devices';
 import { en as hermesEn } from './ns/hermes';
+import { en as aboutEn } from './ns/about';
 export const en = {
   'lang.label': 'Language',
   'common.back': 'Back',
@@ -470,4 +471,5 @@ export const en = {
   ...powerEn,
   ...devicesEn,
   ...hermesEn,
+  ...aboutEn,
 } as const;

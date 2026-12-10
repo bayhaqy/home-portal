@@ -109,6 +109,61 @@ mengakses portal lewat nama host. `.env.example` mendokumentasikan setiap variab
 Mulai ulang server setelah mengubah `.env`. Variabel yang dibaca saat build (misalnya `HOME_CSP_NONCE`)
 memerlukan build ulang.
 
+## Dasbor trading (opsional)
+
+Dasbor multi-halaman opsional yang hanya membaca (read-only) untuk bot
+trading yang menerbitkan state-nya sebagai file JSON. Dasbor ini tidak
+pernah menempatkan order dan tidak pernah mengakses akun bursa: ia hanya
+membaca file yang ditulis bot Anda dan mengambil candle/ticker publik
+untuk grafik.
+
+Halaman: Posisi (kartu posisi live, saldo, catatan analis), Keputusan
+(rencana hari ini dan watchlist), Riwayat (trade tertutup dan transaksi
+bursa), Ekuitas (kurva ekuitas dengan tampilan IDR sadar-FX), Backtest
+(contoh textbook moving-average crossover pada candle publik), Sentimen
+(snapshot pasar dan Fear & Greed), dan Logika (penampil generik untuk file
+konfigurasi bot Anda sendiri beserta riwayat perubahannya).
+
+Aktifkan di `.env`:
+
+```ini
+TRADING_ENABLED=1
+TRADING_DIR=/path/to/trading-bot
+```
+
+`TRADING_DIR` harus berisi direktori `state/`. Dasbor membaca file-file
+berikut bila ada (semua opsional; file yang hilang hanya menampilkan
+keadaan kosong):
+
+| File | Isi |
+| --- | --- |
+| `state/heartbeat.json` | Heartbeat bot: waktu siklus terakhir, ekuitas, jumlah posisi terbuka, status halt/error |
+| `state/open_positions.json` | Posisi terbuka per simbol (`qty`, `avg_entry`, `stop_loss`, `take_profit_1`, `take_profit_2`, `opened_wib`, `tp_placed`) |
+| `state/account_snapshot.json` | Saldo, harga per aset, dan kurs USD/IDR |
+| `state/market_snapshot.json` | Harga/indikator per pair, pilihan scanner, sentimen, batas risiko |
+| `state/daily_strategy.json` | Rencana harian: `allowed_symbols` dan `setups` (sebuah setup dapat memakai `confirm_required`) |
+| `state/scan.json` | Simbol hasil scan/watchlist terbaru |
+| `state/trade_ledger.json` | Trade tertutup (`symbol`, `qty`, `entry`, `exit`, `pnl_usdt`, `reason`, waktu buka/tutup) |
+| `state/equity_baseline.json` | Jangkar baseline ekuitas untuk rekonstruksi |
+| `state/equity_history.json` | Snapshot ekuitas (`at_wib`, `equity_usdt`, `usd_idr` opsional) |
+| `state/effective-config.json` | Konfigurasi efektif bot, ditampilkan apa adanya di halaman Logika (`config.json` juga bisa) |
+| `state/config-history.jsonl` | Satu objek JSON per baris: snapshot `{ "wib": "...", "config": { ... } }`, dibandingkan untuk daftar perubahan |
+| `state/analysis_notes.json` | Catatan analis opsional per posisi/setup |
+
+Timestamp memakai field `*_wib` dalam format `YYYY-MM-DD HH:MM:SS WIB`.
+
+Catatan:
+
+- Candle dan ticker berasal dari endpoint data pasar publik
+  (`MARKET_DATA_BASE_URL`, default: API data publik Binance). Tanpa API key.
+- Halaman ekuitas menambahkan baris snapshot ke `state/equity_history.json`
+  di dalam `TRADING_DIR` saat melihat nilai ekuitas baru, sehingga kurva
+  terus bertambah meski bot Anda tidak mencatat riwayat sendiri.
+- Data contoh sintetis tersedia di `examples/trading-sample`. Arahkan
+  `TRADING_DIR` ke sana (dengan `TRADING_ENABLED=1`) untuk melihat semua
+  halaman tanpa bot. Semua nilainya rekaan.
+
+
 ## Opsional: publikasi dengan Cloudflare Tunnel
 
 Portal hanya mendengarkan di loopback, cocok untuk tunnel atau reverse proxy.

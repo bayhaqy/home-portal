@@ -1,0 +1,24 @@
+{
+  "updated_wib": "2026-01-05 09:00:00 WIB",
+  "author": "sample",
+  "positions": {
+    "BTC_USDT": {
+      "verdict": "HOLD",
+      "thesis": "Synthetic sample note for the demo data set.",
+      "technical": "Sample technical summary.",
+      "plan": "Sample plan text.",
+      "risk": "Sample risk text.",
+      "updated_wib": "2026-01-05 09:00:00 WIB"
+    }
+  },
+  "setups": {
+    "ETH_USDT": {
+      "verdict": "WATCH",
+      "thesis": "Synthetic sample setup note.",
+      "technical": "Sample technical summary.",
+      "plan": "Sample plan text.",
+      "risk": "Sample risk text.",
+      "updated_wib": "2026-01-05 09:00:00 WIB"
+    }
+  }
+}

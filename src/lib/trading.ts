@@ -1,15 +1,17 @@
+import { num } from './trading/num';
 import { promises as fs } from 'fs';
 import path from 'path';
+import { getUsdIdr } from './trading-insights';
 
-// Optional module (TRADING_ENABLED=1). A trading bot on this same host writes JSON state files
-// into TRADING_DIR/state; the portal reads them directly (read-only).
-//
+// Trading module (optional, off by default).
+// Trading module (optional, off by default): reads the state files of a trading bot
+// you run yourself (read-only) from TRADING_DIR and renders them as a dashboard.
 // IMPORTANT: the path MUST stay dynamic (array join, not a string literal).
 // Turbopack statically traces fs.readFile calls whose path it can compute
 // and tries to bundle the referenced file; a literal absolute path outside
-// the project root makes `next build` fail on the PC with TurbopackInternalError.
-const TRADING_DIR = process.env.TRADING_DIR ?? path.join(process.cwd(), 'data', 'trading');
-const STATE_DIR = path.join(TRADING_DIR, 'state');
+// the project root makes `next build` fail with TurbopackInternalError.
+export const TRADING_DIR = process.env.TRADING_DIR ?? path.join(process.cwd(), 'data', 'trading');
+export const STATE_DIR = path.join(TRADING_DIR, 'state');
 
 export interface Heartbeat {
   last_cycle_at_wib?: string;
@@ -35,7 +37,7 @@ export interface StrategySetup {
   allocation_usdt?: number;
   cancel_if_price_breaks?: number;
   order_expiry_minutes?: number;
-  require_confirmation?: boolean;
+  confirm_required?: boolean;
   allow_bearish_entry?: boolean;
   rationale_summary?: string;
 }
@@ -47,8 +49,10 @@ export interface DailyStrategy {
   stock_regime?: string;
   gold_regime?: string;
   halt_all_trading?: boolean;
+  no_new_entries_when_bearish?: boolean;
   rationale_summary?: string;
   setups?: StrategySetup[];
+  allowed_symbols?: string[];
 }
 
 export interface TradeEntry {
@@ -70,11 +74,17 @@ export interface ScannerPick {
   why?: string[];
 }
 
+export interface PairSnapshot {
+  last_price?: number;
+  change_pct?: number;
+  timeframes?: Record<string, { close?: number; ema20?: number; ema50?: number; ema200?: number; rsi14?: number }>;
+}
+
 export interface MarketSnapshot {
   generated_at_wib?: string;
   account?: { usdt_free?: number; usdt_locked?: number };
   risk_limits?: Record<string, unknown>;
-  pairs?: Record<string, { last_price?: number; change_pct?: number }>;
+  pairs?: Record<string, PairSnapshot>;
   scanner_picks?: ScannerPick[];
   sentiment?: { fear_greed?: unknown };
   recent_performance?: {
@@ -93,8 +103,8 @@ export interface EquityBaseline {
 export interface TradingData {
   heartbeat: Heartbeat | null;
   strategy: DailyStrategy | null;
-  universe: string[];
-  universeGeneratedAt: string | null;
+  watchlist: string[];
+  watchlistGeneratedAt: string | null;
   allowedSymbols: string[];
   positions: Record<string, Record<string, unknown>>;
   positionsUpdatedWib: string | null;
@@ -116,32 +126,13 @@ async function readJson<T>(file: string): Promise<{ data: T | null; ok: boolean 
 }
 
 /** Parse a value that may be a number, a numeric string, or null. */
-export function num(v: unknown): number | null {
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
-  if (typeof v === 'string' && v.trim() !== '') {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
-}
-
-// Allow-list from the bot's published config: config pairs plus symbols from
-// the published scan data. No YAML dep: parse the flow lists directly.
-async function readConfigAllowedSymbols(): Promise<string[]> {
-  try {
-    const raw = await fs.readFile(path.join(TRADING_DIR, 'config.yaml'), 'utf8');
-    const list = (x: string): string[] => x.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
-    const p = raw.match(/^\s*pairs:\s*\[([^\]]*)\]/m);
-    const s = raw.slice(raw.search(/^\s*stocks:/m)).match(/symbols:\s*\[([\s\S]*?)\]/);
-    return [...new Set([...(p ? list(p[1]) : []), ...(s ? list(s[1]) : [])])];
-  } catch { return []; }
-}
+export { num } from './trading/num';
 
 export async function loadTradingData(): Promise<TradingData> {
-  const [hb, st, uni, pos, led, snap, base] = await Promise.all([
+  const [hb, st, scan, pos, led, snap, base] = await Promise.all([
     readJson<Heartbeat>('heartbeat.json'),
     readJson<DailyStrategy>('daily_strategy.json'),
-    readJson<{ generated_at_wib?: string; allowed_symbols?: string[] }>('universe.json'),
+    readJson<{ generated_at_wib?: string; generated_at?: string; symbols?: string[]; watchlist?: string[]; allowed_symbols?: string[] }>('scan.json'),
     readJson<{
       positions?: Record<string, Record<string, unknown>>;
       orders?: Record<string, unknown>;
@@ -153,16 +144,16 @@ export async function loadTradingData(): Promise<TradingData> {
     readJson<EquityBaseline>('equity_baseline.json'),
   ]);
 
- const universeList = Array.isArray(uni.data?.allowed_symbols) ? uni.data.allowed_symbols : [];
- const configAllowed = await readConfigAllowedSymbols();
- const allowedSymbols = Array.from(new Set([...configAllowed, ...universeList]));
+  const watchlistRaw = scan.data?.symbols ?? scan.data?.watchlist ?? scan.data?.allowed_symbols;
+  const watchlist = Array.isArray(watchlistRaw) ? watchlistRaw : [];
+  const allowedSymbols = Array.isArray(st.data?.allowed_symbols) ? st.data.allowed_symbols : [];
   await recordEquitySnapshot(num(hb.data?.equity_usdt));
   return {
     heartbeat: hb.data,
     strategy: st.data,
-    universe: universeList,
+    watchlist,
  allowedSymbols,
-    universeGeneratedAt: uni.data?.generated_at_wib ?? null,
+    watchlistGeneratedAt: scan.data?.generated_at_wib ?? scan.data?.generated_at ?? null,
     positions:
       pos.data?.positions && typeof pos.data.positions === 'object'
         ? pos.data.positions
@@ -176,7 +167,7 @@ export async function loadTradingData(): Promise<TradingData> {
     filesOk: {
       heartbeat: hb.ok,
       strategy: st.ok,
-      universe: uni.ok,
+      scan: scan.ok,
       positions: pos.ok,
       ledger: led.ok,
       snapshot: snap.ok,
@@ -209,6 +200,8 @@ export interface EquitySeries {
 export interface EquityHistoryPoint {
   at_wib: string;
   equity_usdt: number;
+  /** USD/IDR at record time (added Stage 5 addendum). Older rows omit it. */
+  usd_idr?: number;
 }
 
 const EQUITY_HISTORY_FILE = "equity_history.json";
@@ -235,7 +228,12 @@ export async function recordEquitySnapshot(equity: number | null): Promise<void>
     const last = history[history.length - 1];
     const now = wibNow();
     if (last && wibToMs(now) - wibToMs(last.at_wib) < EQUITY_SNAPSHOT_MIN_MS) return;
-    history.push({ at_wib: now, equity_usdt: equity });
+    // Capture the current USD/IDR rate so FX attribution is exact for new rows
+    // (Stage 5 addendum). Pre-existing rows stay rate-less (backfill-labelled).
+    const usdIdr = await getUsdIdr();
+    const point: EquityHistoryPoint = { at_wib: now, equity_usdt: equity };
+    if (usdIdr && Number.isFinite(usdIdr.rate) && usdIdr.rate > 0) point.usd_idr = usdIdr.rate;
+    history.push(point);
     const trimmed = history.slice(-2000);
     await fs.writeFile(path.join(STATE_DIR, EQUITY_HISTORY_FILE), JSON.stringify(trimmed, null, 2), "utf8");
   } catch {
@@ -298,8 +296,8 @@ export function buildEquitySeries(trades: TradeEntry[], baseline: EquityBaseline
     periodLabel: `${first} - ${last}`,
     sourceNote:
       baselineEquity !== null
-        ? `Rekonstruksi dari trade_ledger.json (${days.length} hari trade, total ${totalPnl >= 0 ? "+" : ""}${totalPnl.toFixed(2)} USDT), dijangkar ke baseline harian ${baselineEquity.toFixed(2)} USDT (${baseline?.day ?? ""}). Asumsi: tidak ada deposit/penarikan di periode ini. Snapshot ekuitas mulai direkam ke equity_history.json untuk grafik harian ke depan.`
-        : "Kumulatif P&L terealisasi dari trade_ledger.json - baseline harian tidak tersedia, jadi ini bukan ekuitas absolut.",
+      ? `Reconstructed from trade_ledger.json (${days.length} trading days, total ${totalPnl >= 0 ? '+' : ''}${totalPnl.toFixed(2)} USDT), anchored to the daily baseline ${baselineEquity.toFixed(2)} USDT (${baseline?.day ?? ''}).`
+        : "Kumulatif P&L terealisasi dari trade_ledger.json - no daily baseline available, so this is not absolute equity.",
     sourceMeta: baselineEquity !== null ? { days: days.length, totalPnl, baseline: baselineEquity, baselineDay: baseline?.day ?? "" } : null,
     tradeCount: trades.length,
   };

@@ -1,0 +1,67 @@
+{
+  "generated_at_wib": "2026-01-05 09:15:00 WIB",
+  "account": {
+    "usdt_free": 8200.5,
+    "usdt_locked": 4750
+  },
+  "risk_limits": {
+    "max_concurrent_positions": 4,
+    "daily_drawdown_limit_pct": 5
+  },
+  "pairs": {
+    "BTC_USDT": {
+      "last_price": 96500,
+      "change_pct": 1.2,
+      "timeframes": {
+        "1h": {
+          "close": 96500,
+          "ema20": 96000,
+          "ema50": 95500,
+          "ema200": 94000,
+          "rsi14": 58
+        },
+        "4h": {
+          "close": 96500,
+          "ema20": 95000,
+          "ema50": 94500,
+          "ema200": 93000,
+          "rsi14": 55
+        }
+      }
+    },
+    "ETH_USDT": {
+      "last_price": 3400,
+      "change_pct": 0.8,
+      "timeframes": {
+        "1h": {
+          "close": 3400,
+          "ema20": 3380,
+          "ema50": 3350,
+          "ema200": 3200,
+          "rsi14": 54
+        }
+      }
+    }
+  },
+  "scanner_picks": [
+    {
+      "symbol": "ETH_USDT",
+      "score": 72,
+      "setup_type": "example",
+      "why": [
+        "Synthetic sample pick"
+      ]
+    }
+  ],
+  "sentiment": {
+    "fear_greed": {
+      "value": 55,
+      "classification": "Neutral"
+    }
+  },
+  "recent_performance": {
+    "exits_7d": 3,
+    "win_rate_pct": 66.7,
+    "net_pnl_usdt_7d": 42.5
+  }
+}

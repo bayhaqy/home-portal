@@ -1,0 +1,37 @@
+{
+  "generated_wib": "2026-01-05 09:15:00 WIB",
+  "balances": [
+    {
+      "asset": "USDT",
+      "free": 8200.5,
+      "locked": 4750
+    },
+    {
+      "asset": "BTC",
+      "free": 0.05,
+      "locked": 0
+    },
+    {
+      "asset": "ETH",
+      "free": 1.25,
+      "locked": 0
+    },
+    {
+      "asset": "SOL",
+      "free": 12,
+      "locked": 0
+    }
+  ],
+  "prices_usdt": {
+    "BTC": 96500,
+    "ETH": 3400,
+    "SOL": 205,
+    "USDT": 1
+  },
+  "min_notional": {
+    "BTC": 10,
+    "ETH": 10,
+    "SOL": 10
+  },
+  "usd_idr": 16000
+}

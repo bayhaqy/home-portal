@@ -1,0 +1,24 @@
+{
+  "generated_at_wib": "2026-01-05 07:00:00 WIB",
+  "valid_until_wib": "2026-01-06 07:00:00 WIB",
+  "market_regime": "NEUTRAL",
+  "allowed_symbols": [
+    "BTC_USDT",
+    "ETH_USDT"
+  ],
+  "setups": [
+    {
+      "symbol": "ETH_USDT",
+      "action": "watch",
+      "setup_type": "example",
+      "entry_zone_min": 3350,
+      "entry_zone_max": 3400,
+      "stop_loss": 3250,
+      "take_profit_1": 3550,
+      "take_profit_2": 3650,
+      "allocation_usdt": 250,
+      "confirm_required": true,
+      "rationale_summary": "Synthetic example setup shipped with the sample data set."
+    }
+  ]
+}

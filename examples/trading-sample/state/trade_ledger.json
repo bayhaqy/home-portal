@@ -1,0 +1,35 @@
+[
+  {
+    "symbol": "ETH_USDT",
+    "qty": 0.4,
+    "entry": 3200,
+    "exit": 3350,
+    "pnl_usdt": 60,
+    "pnl_pct": 4.69,
+    "reason": "take_profit",
+    "opened_wib": "2026-01-03 10:00:00 WIB",
+    "closed_wib": "2026-01-03 15:30:00 WIB"
+  },
+  {
+    "symbol": "SOL_USDT",
+    "qty": 8,
+    "entry": 210,
+    "exit": 204,
+    "pnl_usdt": -48,
+    "pnl_pct": -2.86,
+    "reason": "stop_loss",
+    "opened_wib": "2026-01-04 09:00:00 WIB",
+    "closed_wib": "2026-01-04 11:20:00 WIB"
+  },
+  {
+    "symbol": "BTC_USDT",
+    "qty": 0.03,
+    "entry": 94000,
+    "exit": 95017,
+    "pnl_usdt": 30.5,
+    "pnl_pct": 1.08,
+    "reason": "take_profit",
+    "opened_wib": "2026-01-05 06:10:00 WIB",
+    "closed_wib": "2026-01-05 08:05:00 WIB"
+  }
+]

@@ -6,25 +6,28 @@ import { useT } from '@/lib/i18n/client';
 import type { MessageKey } from '@/lib/i18n/core';
 
 /** Per-device layout preferences for the Trading page (kept in this browser only). */
-export const SECTIONS: { id: string; label: MessageKey }[] = [
+export type SectionId = string;
+export const SECTIONS: { id: SectionId; label: MessageKey }[] = [
   { id: 'kpi', label: 'trprefs.sec.kpi' },
-  { id: 'charts', label: 'trprefs.sec.charts' },
-  { id: 'info', label: 'trprefs.sec.info' },
   { id: 'positions', label: 'trprefs.sec.positions' },
   { id: 'decisions', label: 'trprefs.sec.decisions' },
-  { id: 'scanner', label: 'trprefs.sec.scanner' },
+  { id: 'charts', label: 'trprefs.sec.charts' },
   { id: 'trades', label: 'trprefs.sec.trades' },
-  { id: 'logic', label: 'trprefs.sec.logic' },
-];
+  { id: 'logic', label: 'trprefs.sec.logic' },];
 
+
+export interface IndicatorPrefs { ema9: boolean; ema21: boolean; ema50: boolean; ema200: boolean; bb: boolean; vol: boolean; rsi: boolean; macd: boolean; stoch: boolean }
+export const INDICATOR_DEFAULTS: IndicatorPrefs = { ema9: false, ema21: true, ema50: true, ema200: false, bb: false, vol: true, rsi: true, macd: false, stoch: false };
+function cleanIndicators(raw: unknown): IndicatorPrefs { const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<IndicatorPrefs>; const out = { ...INDICATOR_DEFAULTS }; (Object.keys(out) as (keyof IndicatorPrefs)[]).forEach((k) => { if (typeof r[k] === 'boolean') out[k] = r[k] as boolean; }); return out; }
 interface Prefs {
+  indicators: IndicatorPrefs;
   hidden: string[];
   order: string[];
   refreshSec: number; // 0 = manual only
   compact: boolean;
   privacy: boolean;
 }
-const DEFAULTS: Prefs = { hidden: [], order: SECTIONS.map((s) => s.id), refreshSec: 30, compact: false, privacy: false };
+const DEFAULTS: Prefs = { hidden: [], order: SECTIONS.map((s) => s.id), refreshSec: 30, compact: false, privacy: false, indicators: { ...INDICATOR_DEFAULTS } };
 const KEY = 'trading-prefs-v1';
 
 interface Ctx {
@@ -37,13 +40,21 @@ export const usePrefs = () => useContext(PrefsCtx);
 function clean(raw: unknown): Prefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Prefs>;
   const ids = SECTIONS.map((s) => s.id);
-  const order = [...(Array.isArray(r.order) ? r.order.filter((x) => ids.includes(x)) : []), ...ids].filter((x, i, a) => a.indexOf(x) === i);
+  const savedOrder = Array.isArray(r.order) ? r.order.filter((x) => ids.includes(x)) : [];
+  const order = [...savedOrder];
+  for (const id of ids) {
+    if (order.includes(id)) continue;
+    const ci = ids.indexOf(id);
+    let pos = order.findIndex((x) => ids.indexOf(x) > ci);
+    if (pos < 0) pos = order.length;
+    order.splice(pos, 0, id);
+  }
   return {
     hidden: Array.isArray(r.hidden) ? r.hidden.filter((x) => ids.includes(x)) : [],
     order,
     refreshSec: [0, 10, 30, 60, 120].includes(Number(r.refreshSec)) ? Number(r.refreshSec) : 30,
     compact: r.compact === true,
-    privacy: r.privacy === true,
+    privacy: r.privacy === true, indicators: cleanIndicators(r.indicators),
   };
 }
 
@@ -70,7 +81,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
   const value = useMemo(() => ({ prefs, set }), [prefs, set]);
-  const cls = ['mx-auto flex max-w-6xl flex-col', prefs.compact ? 'gap-3 [&_.card]:!p-3' : 'gap-6', prefs.privacy ? '[&_.text-2xl]:blur-[6px] [&_td]:blur-[5px] [&_.text-2xl:hover]:blur-none [&_td:hover]:blur-none' : ''].join(' ');
+  const cls = ['mx-auto flex w-full max-w-[1600px] flex-col px-4 sm:px-6', prefs.compact ? 'gap-3 [&_.card]:!p-3' : 'gap-6', prefs.privacy ? '[&_.text-2xl]:blur-[6px] [&_td]:blur-[5px] [&_.text-2xl:hover]:blur-none [&_td:hover]:blur-none' : ''].join(' ');
   return (
     <PrefsCtx.Provider value={value}>
       <div className={cls}>{children}</div>

@@ -108,6 +108,58 @@ reach the portal through a hostname. `.env.example` documents every variable.
 Restart the server after changing `.env`. Variables read at build time (for example `HOME_CSP_NONCE`)
 need a rebuild.
 
+## Trading dashboard (optional)
+
+An optional, read-only multi-page dashboard for a trading bot that publishes
+its state as JSON files. It never places orders and never talks to an
+exchange account: it only reads the files your bot writes and fetches public
+candles/tickers for charts.
+
+Pages: Positions (live position cards, balances, analyst notes), Decisions
+(today's plan and watchlist), History (closed trades and exchange
+transactions), Equity (equity curve with an FX-aware IDR view), Backtest (a
+textbook moving-average-crossover example on public candles), Sentiment
+(market snapshot and Fear & Greed), and Logic (a generic viewer for your
+bot's own configuration file and its change history).
+
+Enable it in `.env`:
+
+```ini
+TRADING_ENABLED=1
+TRADING_DIR=/path/to/trading-bot
+```
+
+`TRADING_DIR` must contain a `state/` directory. The dashboard reads these
+files when present (all optional; missing files simply show empty states):
+
+| File | Contents |
+| --- | --- |
+| `state/heartbeat.json` | Bot heartbeat: last cycle time, equity, open counts, halt/error state |
+| `state/open_positions.json` | Open positions keyed by symbol (`qty`, `avg_entry`, `stop_loss`, `take_profit_1`, `take_profit_2`, `opened_wib`, `tp_placed`) |
+| `state/account_snapshot.json` | Balances, per-asset prices and the USD/IDR rate |
+| `state/market_snapshot.json` | Per-pair prices/indicators, scanner picks, sentiment, risk limits |
+| `state/daily_strategy.json` | Daily plan: `allowed_symbols` and `setups` (a setup may set `confirm_required`) |
+| `state/scan.json` | Latest scan/watchlist symbols |
+| `state/trade_ledger.json` | Closed trades (`symbol`, `qty`, `entry`, `exit`, `pnl_usdt`, `reason`, open/close times) |
+| `state/equity_baseline.json` | Equity baseline anchor for reconstruction |
+| `state/equity_history.json` | Equity snapshots (`at_wib`, `equity_usdt`, optional `usd_idr`) |
+| `state/effective-config.json` | The bot's effective configuration, shown as-is on the Logic page (`config.json` also works) |
+| `state/config-history.jsonl` | One JSON object per line: `{ "wib": "...", "config": { ... } }` snapshots, diffed for the change list |
+| `state/analysis_notes.json` | Optional analyst notes per position/setup |
+
+Timestamps use `*_wib` fields in `YYYY-MM-DD HH:MM:SS WIB` form.
+
+Notes:
+
+- Candles and tickers come from a public market-data endpoint
+  (`MARKET_DATA_BASE_URL`, default: Binance public data API). No API keys.
+- The equity page appends a snapshot row to `state/equity_history.json`
+  inside `TRADING_DIR` when it observes a new equity value, so the curve
+  keeps growing even if your bot does not record history itself.
+- A synthetic sample data set ships in `examples/trading-sample`. Point
+  `TRADING_DIR` at it (with `TRADING_ENABLED=1`) to preview every page
+  without a bot. All values in it are invented.
+
 ## Optional: publish with a Cloudflare Tunnel
 
 The portal listens on loopback only, which suits a tunnel or reverse proxy.
